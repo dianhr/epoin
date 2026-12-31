@@ -376,9 +376,21 @@ header('X-Content-Type-Options: nosniff');
             </a>
         </div>
         <div class="col-6 col-md-3">
+            <a href="../perpus/index.php" class="dashboard-card grad-success">
+                <i class="bi bi-book-half"></i>
+                ePerpus Digital
+            </a>
+        </div>
+        <div class="col-6 col-md-3">
             <a href="../exam_node/panel.php" class="dashboard-card grad-teal">
                 <i class="bi bi-hdd-network-fill"></i>
                 Hybrid VPS Ujian
+            </a>
+        </div>
+        <div class="col-6 col-md-3">
+            <a href="update_aplikasi.php" class="dashboard-card grad-primary">
+                <i class="bi bi-cloud-arrow-down-fill"></i>
+                Update Aplikasi
             </a>
         </div>
 
