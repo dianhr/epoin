@@ -1,0 +1,28 @@
+/* SPA Hydrated Skeleton & Animasi untuk Dashboard Hubin (hubin/index.php) */
+.hubin-skel {
+    display: inline-block;
+    border-radius: 8px;
+    background: linear-gradient(90deg, #e9efec 25%, #f5f9f7 50%, #e9efec 75%);
+    background-size: 200% 100%;
+    animation: hubinSkelPulse 1.3s ease-in-out infinite;
+    vertical-align: middle;
+}
+@keyframes hubinSkelPulse {
+    0%   { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+.hubin-fade-in {
+    animation: hubinFadeIn 0.2s ease-out;
+}
+@keyframes hubinFadeIn {
+    from { opacity: 0; transform: translateY(3px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+.hubin-spin {
+    display: inline-block;
+    animation: hubinSpin 0.8s linear infinite;
+}
+@keyframes hubinSpin {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(360deg); }
+}

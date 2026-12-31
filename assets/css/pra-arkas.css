@@ -1,0 +1,77 @@
+body {
+    font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+    background: #f1f5f9;
+    color: #0f172a;
+}
+.pa-topbar {
+    background: linear-gradient(120deg, #064e3b 0%, #0f766e 55%, #0284c7 100%);
+    color: #fff;
+    padding: 14px 20px;
+    box-shadow: 0 6px 20px rgba(6, 78, 59, 0.16);
+}
+.pa-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+}
+.pa-kpi {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 15px;
+    padding: 15px 18px;
+    height: 100%;
+    box-shadow: 0 3px 10px rgba(15, 23, 42, 0.035);
+}
+.pa-nav-pills .nav-link {
+    border-radius: 999px;
+    font-weight: 650;
+    color: #334155;
+    padding: 8px 16px;
+    font-size: 0.88rem;
+}
+.pa-nav-pills .nav-link.active {
+    background: #0f766e;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.25);
+}
+.pa-split-left {
+    max-height: 75vh;
+    overflow-y: auto;
+}
+.pa-queue-item {
+    border: 1.5px solid #e2e8f0;
+    border-radius: 13px;
+    padding: 12px 14px;
+    background: #fff;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.pa-queue-item:hover { border-color: #0f766e; background: #f0fdfa; }
+.pa-queue-item.active { border-color: #0f766e; background: #ecfdf5; box-shadow: 0 4px 12px rgba(15, 118, 110, 0.12); }
+.pa-map-item-card {
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #94a3b8;
+    border-radius: 14px;
+    padding: 14px;
+    background: #fff;
+}
+.pa-map-item-card.mapped { border-left-color: #16a34a; background: #fcfffd; }
+.pa-suggest-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.pa-suggest-pill:hover { background: #dbeafe; }
+@media (max-width: 767.98px) {
+    .pa-split-left { max-height: none; }
+}

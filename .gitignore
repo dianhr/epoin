@@ -1,0 +1,44 @@
+# Konfigurasi & kredensial lokal/produksi
+config/koneksi.php
+.env
+.env.*
+
+# Data sensitif siswa, dump SQL, dan file Excel/CSV
+*.sql
+*.xlsx
+*.xls
+*.csv
+*.zip
+*.tar
+*.gz
+*.bak
+*.log
+
+# Folder upload pengguna & foto siswa (pertahankan file .htaccess proteksi)
+uploads/*
+!uploads/.htaccess
+!uploads/foto_siswa/
+uploads/foto_siswa/*
+!uploads/foto_siswa/.htaccess
+!uploads/tka_abm/
+uploads/tka_abm/*
+!uploads/tka_abm/.htaccess
+
+assets/img/foto_siswa/*
+!assets/img/foto_siswa/.htaccess
+assets/uploads/*
+!assets/uploads/.htaccess
+perpus/uploads/*
+
+# Dependensi (install ulang via composer install / npm install)
+vendor/
+node_modules/
+exam_node/node_modules/
+
+# File editor, AI agent, dan temporary
+.vscode/
+.continue/
+.sixth/
+.DS_Store
+Thumbs.db
+_rapor_page.html

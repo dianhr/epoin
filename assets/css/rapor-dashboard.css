@@ -1,0 +1,137 @@
+        :root {
+            --rapor-bg: #f1f5f9;
+            --rapor-card: #ffffff;
+            --rapor-border: #e2e8f0;
+            --rapor-primary: #1d4ed8;
+            --rapor-ink: #0f172a;
+            --rapor-muted: #64748b;
+        }
+        body:not(.guru-dashboard-page) {
+            background-color: var(--rapor-bg);
+            color: var(--rapor-ink);
+        }
+        .rapor-hero {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #2563eb 100%);
+            color: #fff;
+            border-radius: 16px;
+            padding: 1.35rem 1.6rem;
+            box-shadow: 0 10px 25px -10px rgba(30, 58, 138, 0.45);
+        }
+        .rapor-card {
+            background: var(--rapor-card);
+            border: 1px solid var(--rapor-border);
+            border-radius: 16px;
+            box-shadow: 0 4px 16px -6px rgba(15, 23, 42, 0.06);
+            overflow: hidden;
+        }
+        .rapor-card-header {
+            padding: 1rem 1.25rem;
+            background: #fff;
+            border-bottom: 1px solid var(--rapor-border);
+        }
+        .rapor-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--rapor-muted);
+            margin-bottom: 0.35rem;
+        }
+        .rapor-kpi {
+            background: #f8fafc;
+            border: 1px solid var(--rapor-border);
+            border-radius: 12px;
+            padding: 0.75rem 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+        .rapor-kpi-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.05rem;
+            flex-shrink: 0;
+        }
+        .rapor-table thead th {
+            background: #f8fafc;
+            color: #334155;
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            border-bottom: 2px solid var(--rapor-border);
+            padding: 0.75rem 0.65rem;
+            white-space: nowrap;
+        }
+        .rapor-table tbody td {
+            padding: 0.65rem;
+            border-color: #eef2f7;
+            vertical-align: middle;
+        }
+        .rapor-table tbody tr:hover {
+            background-color: #f8fafc;
+        }
+        .absen-input {
+            width: 56px !important;
+            text-align: center;
+            font-weight: 600;
+            border-radius: 8px;
+            border-color: #cbd5e1;
+            padding: 0.25rem 0.35rem;
+        }
+        .absen-input:focus {
+            border-color: var(--rapor-primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+        }
+        .btn-doc {
+            font-size: 0.74rem;
+            font-weight: 600;
+            padding: 0.28rem 0.58rem;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            transition: all 0.15s ease;
+            text-decoration: none;
+            border: 1px solid transparent;
+        }
+        .btn-doc-rapor   { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+        .btn-doc-rapor:hover { background: #1d4ed8; color: #fff; }
+        .btn-doc-sts     { background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
+        .btn-doc-sts:hover { background: #4338ca; color: #fff; }
+        .btn-doc-bio     { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+        .btn-doc-bio:hover { background: #d97706; color: #fff; }
+        .btn-doc-cover   { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
+        .btn-doc-cover:hover { background: #334155; color: #fff; }
+        .btn-doc-pkl     { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+        .btn-doc-pkl:hover { background: #059669; color: #fff; }
+        .btn-doc-leger   { background: #f8fafc; color: #0f172a; border-color: #94a3b8; }
+        .btn-doc-leger:hover { background: #0f172a; color: #fff; }
+        .rapor-empty {
+            text-align: center;
+            padding: 3rem 1.5rem;
+            color: var(--rapor-muted);
+        }
+        .rapor-empty-ico {
+            width: 64px;
+            height: 64px;
+            border-radius: 18px;
+            background: #eff6ff;
+            color: #2563eb;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.75rem;
+            margin-bottom: 1rem;
+        }
+        @media print {
+            .no-print, .sidebar, .mobile-header, nav, .rapor-hero, .filter-card, .btn, form { display: none !important; }
+            .main-content, .content-wrapper, .container-fluid { margin: 0 !important; padding: 0 !important; width: 100% !important; max-width: 100% !important; }
+            #panelLegerPeringkatWalas { border: 0 !important; box-shadow: none !important; }
+            #panelLegerPeringkatWalas .table-responsive { max-height: none !important; overflow: visible !important; }
+            #tabelLegerPeringkatWalas th, #tabelLegerPeringkatWalas td { position: static !important; box-shadow: none !important; font-size: 10px !important; padding: 3px 5px !important; }
+        }

@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+
+/* Custom CSS untuk slider */
+.slider-img { display: none; }
+.slider-img.active { display: block; }
+
+/* Hide scrollbar horizontal thumbnail di HP */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Strip thumbnail dijadikan slider: bisa digeser mouse (drag) & di-swipe jari */
+.thumbnail-strip {
+  position: relative;   /* offsetLeft kartu dihitung relatif ke strip -> auto-center presisi */
+  cursor: grab;
+  -webkit-overflow-scrolling: touch;
+}
+.thumbnail-strip.dragging {
+  cursor: grabbing;
+  scroll-behavior: auto;   /* saat digeser, posisi mengikuti jari/mouse tanpa animasi */
+  user-select: none;
+}
+
+/* Tombol ◀ ▶ penggeser strip thumbnail */
+.thumbnail-nav {
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s ease;
+}
+
+/* Slider horisontal penggeser foto (di bawah strip thumbnail) */
+.photo-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;              /* area sentuh nyaman untuk jari */
+  background: transparent;
+  accent-color: #2563eb;
+  cursor: pointer;
+  touch-action: pan-y;       /* geser horisontal = pindah foto, vertikal = scroll halaman */
+}
+.photo-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+}
+.photo-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: 999px;
+  background: #2563eb;
+  border: 3px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
+}
+.photo-range:active::-webkit-slider-thumb {
+  background: #1d4ed8;
+}
+.photo-range::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+}
+.photo-range::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: #93c5fd;
+}
+.photo-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #2563eb;
+  border: 3px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.35);
+}
+.photo-range:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 3px;
+  border-radius: 999px;
+}
+
+/* Responsif Mobile bergaya Android App */
+@media (max-width: 640px) {
+  body {
+    padding: 0 !important;
+    background-color: #f8fafc !important;
+  }
+}
+
+body {
+  @apply bg-gray-100 font-sans m-0 p-5 text-gray-800;
+}

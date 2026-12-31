@@ -1,0 +1,35 @@
+# Proteksi Dasar Webroot epoin2025
+Options -Indexes
+
+# Blokir akses langsung ke folder sensitif (termasuk pola double-slash seperti //config/)
+<IfModule mod_alias.c>
+    RedirectMatch 403 (?i)^/+(config|dapodik|includes)(/|$)
+</IfModule>
+
+# Blokir akses langsung ke file sensitif (dump SQL, Excel/CSV Dapodik, backup, env, log, config, skrip)
+<FilesMatch "(?i)\.(sql|xlsx|xls|csv|gz|zip|tar|bak|old|orig|env|log|ini|sh|py|md|lock|yml|yaml|git|htaccess|htpasswd)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<FilesMatch "^(composer\.json|composer\.lock|package\.json|package-lock\.json)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Security headers standar
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

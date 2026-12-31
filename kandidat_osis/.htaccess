@@ -1,0 +1,5 @@
+# Nonaktifkan eksekusi script PHP di folder upload kandidat
+<FilesMatch "\.(php|php[3-8]|phtml|phar|pl|py|cgi|sh)$">
+    Require all denied
+</FilesMatch>
+Options -Indexes

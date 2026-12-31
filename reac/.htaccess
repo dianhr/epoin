@@ -1,0 +1,10 @@
+# Gunakan index.html sebagai halaman utama
+DirectoryIndex index.html
+
+# Untuk mendukung React Router (jika diperlukan di masa depan)
+RewriteEngine On
+RewriteBase /reac/
+RewriteRule ^index\.html$ - [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . /reac/index.html [L]

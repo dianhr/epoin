@@ -1,0 +1,8 @@
+{
+    "require": {
+        "phpoffice/phpspreadsheet": "^1.30",
+        "setasign/fpdf": "^1.8",
+        "tecnickcom/tcpdf": "^6.11",
+        "spipu/html2pdf": "^5.2"
+    }
+}

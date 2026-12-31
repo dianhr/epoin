@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panduan Implementasi Hybrid VPS Ujian — E-Poin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background: #f1f5f9; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #0f172a; }
+        .guide-hero {
+            background: linear-gradient(125deg, #0f172a 0%, #1e3a8a 55%, #0f766e 100%);
+            color: #fff; border-radius: 18px; padding: 24px 28px;
+            box-shadow: 0 10px 26px rgba(15, 23, 42, .16);
+        }
+        .step-card {
+            background: #fff; border: 1px solid #e2e8f0; border-radius: 16px;
+            padding: 20px 22px; margin-bottom: 18px;
+            box-shadow: 0 3px 12px rgba(15, 23, 42, .04);
+        }
+        .step-num {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 34px; height: 34px; border-radius: 50%;
+            background: #1d4ed8; color: #fff; font-weight: 800; font-size: 15px;
+            flex-shrink: 0;
+        }
+        .code-box {
+            position: relative; background: #0f172a; color: #e2e8f0;
+            border-radius: 12px; padding: 14px 16px; font-family: Consolas, 'Courier New', monospace;
+            font-size: 12.8px; line-height: 1.55; overflow-x: auto;
+        }
+        .copy-btn {
+            position: absolute; top: 8px; right: 8px;
+            background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 8px; font-size: 11.5px; padding: 3px 10px; cursor: pointer;
+        }
+        .copy-btn:hover { background: rgba(255,255,255,0.22); }
+        .arch-box {
+            background: #f8fafc; border: 1.5px dashed #94a3b8; border-radius: 14px;
+            padding: 16px; text-align: center;
+        }
+        @media print {
+            body { background: #fff; }
+            .no-print { display: none !important; }
+            .step-card { box-shadow: none; break-inside: avoid; }
+        }
+    </style>
+</head>
+<body class="py-3 py-md-4">
+<div class="container" style="max-width: 1020px;">
+
+    <!-- HERO -->
+    <div class="guide-hero mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <div class="small text-uppercase fw-bold" style="color:#fde68a; letter-spacing:0.06em;">
+                <i class="fas fa-book-open me-1"></i>Dokumentasi Operasional &bull; Hybrid Exam Node
+            </div>
+            <h3 class="fw-bold mb-1">Panduan Implementasi Mode Hybrid VPS Ujian</h3>
+            <div class="small opacity-75">
+                Langkah lengkap menyiapkan VPS sementara (8&ndash;16 vCPU) untuk ujian skala 1.000+ siswa sambil tetap dikendalikan dari E-Poin server sekolah.
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 no-print">
+            <button type="button" class="btn btn-warning text-dark btn-sm rounded-pill px-3 fw-bold" onclick="window.print()">
+                <i class="fas fa-print me-1"></i>Cetak / Simpan PDF
+            </button>
+            <a href="panel.php" class="btn btn-outline-light btn-sm rounded-pill px-3 fw-semibold">
+                <i class="fas fa-arrow-left me-1"></i>Kembali ke Panel Hybrid
+            </a>
+        </div>
+    </div>
+
+    <!-- GAMBARAN ARSITEKTUR -->
+    <div class="step-card">
+        <h5 class="fw-bold mb-3"><i class="fas fa-project-diagram text-primary me-2"></i>Gambaran Arsitektur Hybrid</h5>
+        <div class="row g-3 align-items-center text-center">
+            <div class="col-md-4">
+                <div class="arch-box">
+                    <div class="badge bg-primary mb-2">SERVER SEKOLAH (MASTER)</div>
+                    <div class="fw-bold">epoin.kur2021.my.id</div>
+                    <div class="small text-muted mt-1">4 Core &bull; Kelola Bank Soal, Buat Quiz, Monitoring Guru, Rekap Leger Nilai</div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="small fw-bold text-success mb-1"><i class="fas fa-exchange-alt me-1"></i>REST API (HTTPS + HMAC)</div>
+                <div class="small text-muted">
+                    1. Push Soal, Gambar &amp; Siswa &rarr;<br>
+                    2. Live Monitoring &amp; Reset &harr;<br>
+                    3. &larr; Tarik Nilai ke E-Poin
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="arch-box" style="border-color:#0d9488; background:#f0fdfa;">
+                    <div class="badge bg-success mb-2">VPS SEWA KUAT (WORKER)</div>
+                    <div class="fw-bold">ujian.kur2021.my.id</div>
+                    <div class="small text-muted mt-1">8&ndash;16 vCPU, 16&ndash;32 GB RAM &bull; Menampung 100% beban 1.000 siswa mengerjakan <code>quiz.php</code></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAHAP 1 -->
+    <div class="step-card">
+        <div class="d-flex align-items-center gap-2 mb-3">
+            <span class="step-num">1</span>
+            <h5 class="fw-bold mb-0">Siapkan VPS Sewa &amp; Subdomain (Ubuntu 22.04 / 24.04)</h5>
+        </div>
+        <ol class="small mb-3">
+            <li>Sewa VPS kuat (rekomendasi untuk 1.000 siswa serentak: <strong>8&ndash;16 vCPU, 16&ndash;32 GB RAM, NVMe SSD</strong>).</li>
+            <li>Arahkan DNS <strong>A Record</strong> subdomain (mis. <code>ujian.kur2021.my.id</code>) ke IP publik VPS.</li>
+            <li>Login SSH ke VPS, lalu install Nginx, PHP-FPM, MariaDB, dan Certbot SSL:</li>
+        </ol>
+        <div class="code-box mb-3">
+            <button type="button" class="copy-btn no-print" onclick="copyCode(this)"><i class="fas fa-copy me-1"></i>Salin</button>
+<pre class="mb-0">apt update &amp;&amp; apt install -y nginx mariadb-server php-fpm php-mysql php-curl php-mbstring php-xml unzip certbot python3-certbot-nginx
+timedatectl set-timezone Asia/Jakarta
+mkdir -p /var/www/ujian/assets/uploads/soal</pre>
+        </div>
+        <p class="small mb-2">Buat database lokal di VPS (bukan koneksi ke database sekolah):</p>
+        <div class="code-box">
+            <button type="button" class="copy-btn no-print" onclick="copyCode(this)"><i class="fas fa-copy me-1"></i>Salin</button>
+<pre class="mb-0">mysql -e "CREATE DATABASE IF NOT EXISTS db_ujian_vps CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS 'ujian_user'@'localhost' IDENTIFIED BY 'GANTI_PASSWORD_KUAT';
+GRANT ALL PRIVILEGES ON db_ujian_vps.* TO 'ujian_user'@'localhost';
+FLUSH PRIVILEGES;"</pre>
+        </div>
+    </div>
+
+    <!-- TAHAP 2 -->
+    <div class="step-card">
+        <div class="d-flex align-items-center gap-2 mb-3">
+            <span class="step-num">2</span>
+            <h5 class="fw-bold mb-0">Deploy File Worker dari Panel Hybrid E-Poin</h5>
+        </div>
+        <ol class="small mb-3">
+            <li>Buka <a href="panel.php" class="fw-semibold">exam_node/panel.php</a> menggunakan akun <strong>Admin</strong>.</li>
+            <li>Di kartu <strong>Pengaturan Server VPS Ujian</strong>, isi <strong>URL VPS</strong> (mis. <code>https://ujian.kur2021.my.id</code>) lalu klik <strong>Simpan Pengaturan</strong> (catat/biarkan <em>API Secret Key</em> otomatis).</li>
+            <li>Di kartu <strong>Deploy &amp; Installer File VPS Worker</strong>:
+                <ul>
+                    <li>Jika status <code>phpseclib</code> masih kuning, klik tombol <strong>Install phpseclib/phpseclib</strong> (atau jalankan <code>composer require phpseclib/phpseclib:^3.0</code> di terminal server sekolah).</li>
+                    <li>Isi form <strong>Host/IP VPS</strong>, <strong>Port (22)</strong>, <strong>User SSH</strong>, <strong>Password SSH</strong>, <strong>Path Webroot</strong> (<code>/var/www/ujian</code>), dan <strong>DB VPS</strong> (<code>db_ujian_vps</code>, <code>ujian_user</code>, password DB).</li>
+                    <li>Klik <strong>Deploy Otomatis ke VPS via SSH/SFTP Sekarang</strong>. Seluruh file worker, <code>exam_node/node_role.php</code>, dan <code>config/koneksi.php</code> akan otomatis tersalin ke VPS.</li>
+                </ul>
+            </li>
+            <li><em>(Alternatif tanpa SSH)</em>: buka menu lipat <strong>Unduh Paket VPS Worker (.zip)</strong>, unggah ke VPS, lalu ekstrak dengan <code>unzip epoin_exam_worker_*.zip -d /var/www/ujian &amp;&amp; bash /var/www/ujian/setup_vps.sh</code>.</li>
+        </ol>
+    </div>
+
+    <!-- TAHAP 3 -->
+    <div class="step-card">
+        <div class="d-flex align-items-center gap-2 mb-3">
+            <span class="step-num">3</span>
+            <h5 class="fw-bold mb-0">Pasang Konfigurasi Nginx + SSL HTTPS + Tuning 1.000 Siswa di VPS</h5>
+        </div>
+        <p class="small mb-2">Buat file <code>/etc/nginx/sites-available/ujian</code> agar VPS hanya membuka halaman ujian &amp; API Worker (halaman lain otomatis diblokir 403):</p>
+        <div class="code-box mb-3">
+            <button type="button" class="copy-btn no-print" onclick="copyCode(this)"><i class="fas fa-copy me-1"></i>Salin</button>
+<pre class="mb-0">server {
+    listen 80;
+    server_name ujian.kur2021.my.id;
+    root /var/www/ujian;
+    index quiz.php;
+
+    client_max_body_size 32M;
+
+    # Hanya izinkan quiz.php dan REST API Exam Node
+    location ~ ^/(quiz\.php|exam_node/api/[a-z_]+\.php)$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/run/php/php8.2-fpm.sock; # sesuaikan versi PHP di VPS
+        fastcgi_read_timeout 60s;
+    }
+
+    location ^~ /assets/ {
+        expires 7d;
+        access_log off;
+    }
+
+    location / {
+        return 403;
+    }
+}</pre>
+        </div>
+        <p class="small mb-2">Aktifkan virtual host &amp; pasang SSL HTTPS otomatis dengan Certbot:</p>
+        <div class="code-box mb-3">
+            <button type="button" class="copy-btn no-print" onclick="copyCode(this)"><i class="fas fa-copy me-1"></i>Salin</button>
+<pre class="mb-0">ln -sf /etc/nginx/sites-available/ujian /etc/nginx/sites-enabled/ujian
+nginx -t &amp;&amp; systemctl reload nginx
+certbot --nginx -d ujian.kur2021.my.id</pre>
+        </div>
+        <div class="alert alert-info small py-2 px-3 mb-0">
+            <strong>Tuning Disarankan untuk 1.000 Siswa Serentak:</strong>
+            <ul class="mb-0 mt-1">
+                <li><strong>PHP-FPM</strong> (<code>/etc/php/8.2/fpm/pool.d/www.conf</code>): set <code>pm.max_children = 120</code> (untuk RAM 16 GB) &amp; aktifkan <code>opcache.enable=1</code>, <code>opcache.memory_consumption=256</code>.</li>
+                <li><strong>MariaDB</strong> (<code>/etc/mysql/mariadb.conf.d/50-server.cnf</code>): set <code>max_connections = 500</code> dan <code>innodb_buffer_pool_size = 4G</code>, lalu <code>systemctl restart mariadb php8.2-fpm</code>.</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- TAHAP 4 -->
+    <div class="step-card">
+        <div class="d-flex align-items-center gap-2 mb-3">
+            <span class="step-num">4</span>
+            <h5 class="fw-bold mb-0">Test Koneksi &amp; Aktifkan Sakelar Mode Hybrid</h5>
+        </div>
+        <ol class="small mb-0">
+            <li>Kembali ke <a href="panel.php" class="fw-semibold">exam_node/panel.php</a> di E-Poin server sekolah.</li>
+            <li>Klik tombol <strong>Test Koneksi VPS</strong>. Pastikan muncul kotak hijau <strong>Status VPS Online</strong> (menampilkan versi PHP, jam VPS, dan load server).</li>
+            <li>Pastikan <strong>Mode Pengalihan</strong> disetel ke <em>Hanya Quiz yang Sudah Di-Push</em> (paling aman).</li>
+            <li>Klik tombol <strong>Aktifkan Mode Hybrid</strong> hingga badge di kanan atas berubah menjadi hijau <strong>Mode Hybrid: AKTIF (VPS)</strong>.</li>
+        </ol>
+    </div>
+
+    <!-- TAHAP 5 -->
+    <div class="step-card">
+        <div class="d-flex align-items-center gap-2 mb-3">
+            <span class="step-num">5</span>
+            <h5 class="fw-bold mb-0">Alur Operasional Sebelum, Saat, dan Sesudah Ujian</h5>
+        </div>
+        <div class="row g-3 small">
+            <div class="col-md-4">
+                <div class="p-3 rounded-3 bg-primary-subtle h-100">
+                    <div class="fw-bold text-primary mb-1"><i class="fas fa-cloud-upload-alt me-1"></i>A. Sebelum Ujian</div>
+                    Guru/Admin membuat quiz seperti biasa di E-Poin, lalu masuk ke <strong>Hybrid VPS</strong> dan klik tombol <strong>Push VPS</strong>. Paket soal, gambar soal, jadwal, dan daftar siswa peserta langsung tersalin ke VPS.
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-3 rounded-3 bg-success-subtle h-100">
+                    <div class="fw-bold text-success mb-1"><i class="fas fa-desktop me-1"></i>B. Saat Ujian Berlangsung</div>
+                    Siswa login di Dashboard E-Poin lalu klik <strong>Kerjakan Quiz</strong> &mdash; otomatis diarahkan ke <code>ujian.kur2021.my.id</code>. Guru tetap memantau peserta, pelanggaran, dan melakukan <strong>Reset Sesi / Ulang Ujian</strong> lewat tombol <strong>Live VPS</strong> di E-Poin sekolah.
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="p-3 rounded-3 bg-warning-subtle h-100">
+                    <div class="fw-bold text-warning-emphasis mb-1"><i class="fas fa-cloud-download-alt me-1"></i>C. Setelah Ujian Selesai</div>
+                    Guru/Admin klik tombol <strong>Tarik Nilai</strong>. Seluruh nilai &amp; jawaban siswa dari VPS otomatis masuk ke database E-Poin sekolah (siap untuk rekap nilai &amp; analisis butir).
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAHAP 6 -->
+    <div class="step-card">
+        <div class="d-flex align-items-center gap-2 mb-3">
+            <span class="step-num">6</span>
+            <h5 class="fw-bold mb-0">Penutupan Setelah Musim Ujian Selesai</h5>
+        </div>
+        <ol class="small mb-0">
+            <li>Pastikan seluruh quiz yang diujikan sudah diklik <strong>Tarik Nilai</strong> dan jumlah hasil di kolom <em>Hasil di E-Poin</em> sudah lengkap.</li>
+            <li>Klik tombol <strong>Matikan Mode Hybrid</strong> di <a href="panel.php" class="fw-semibold">exam_node/panel.php</a> agar semua quiz harian kembali berjalan di server sekolah.</li>
+            <li>VPS sewaan sudah aman untuk dimatikan/dihentikan sewanya (hemat biaya bulanan).</li>
+        </ol>
+    </div>
+
+    <!-- TROUBLESHOOTING -->
+    <div class="step-card">
+        <h5 class="fw-bold mb-3"><i class="fas fa-wrench text-danger me-2"></i>Troubleshooting Cepat</h5>
+        <div class="table-responsive">
+            <table class="table table-sm table-bordered small mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width:32%;">Gejala / Pesan Error</th>
+                        <th>Penyebab &amp; Solusi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="fw-semibold">HTTP 403: Endpoint nonaktif pada mode Master</td>
+                        <td>File <code>exam_node/node_role.php</code> belum ada di VPS atau masih bernilai <code>master</code>. Jalankan ulang <strong>Deploy Otomatis</strong> atau pastikan <code>'role' =&gt; 'worker'</code> di VPS.</td>
+                    </tr>
+                    <tr>
+                        <td class="fw-semibold">HTTP 401: Timestamp request kedaluwarsa</td>
+                        <td>Jam server sekolah dan VPS berselisih &gt; 5 menit. Jalankan <code>timedatectl set-ntp true</code> di kedua server.</td>
+                    </tr>
+                    <tr>
+                        <td class="fw-semibold">HTTP 401: API Key / Signature HMAC tidak valid</td>
+                        <td><code>api_secret</code> di Panel Admin E-Poin berbeda dengan di <code>exam_node/node_role.php</code> VPS. Samakan keduanya atau lakukan deploy ulang.</td>
+                    </tr>
+                    <tr>
+                        <td class="fw-semibold">Gambar soal tidak tampil di VPS</td>
+                        <td>Pastikan folder <code>/var/www/ujian/assets/uploads/soal</code> di VPS memiliki izin tulis <code>chmod 775</code> dan pemilik <code>www-data</code>, lalu klik <strong>Push VPS</strong> ulang.</td>
+                    </tr>
+                    <tr>
+                        <td class="fw-semibold">Tombol Install phpseclib gagal</td>
+                        <td>Hosting membatasi <code>exec()</code> atau Composer belum ada di PATH. Jalankan manual <code>composer require phpseclib/phpseclib:^3.0</code> di terminal folder <code>epoin2025</code>, atau gunakan alternatif <strong>Unduh ZIP</strong>.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<script>
+function copyCode(btn) {
+    const pre = btn.parentElement.querySelector('pre');
+    if (!pre) return;
+    const text = pre.innerText;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+            const orig = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-check me-1"></i>Tersalin';
+            setTimeout(() => { btn.innerHTML = orig; }, 1500);
+        });
+    } else {
+        prompt('Salin perintah berikut:', text);
+    }
+}
+</script>
+</body>
+</html>

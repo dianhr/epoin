@@ -1,0 +1,12 @@
+cd c:\xampp\htdocs\epoin2025 && c:\xampp\php\php.exe -r "
+include 'config/koneksi.php';
+// Tambah kolom urutan jika belum ada
+$result = $conn->query('SHOW COLUMNS FROM mapel_tingkat_jurusan LIKE \"urutan\"');
+if ($result->num_rows == 0) {
+    $conn->query('ALTER TABLE mapel_tingkat_jurusan ADD COLUMN urutan INT NOT NULL DEFAULT 0');
+    echo 'Kolom urutan berhasil ditambahkan!';
+} else {
+    echo 'Kolom urutan sudah ada.';
+}
+$conn->close();
+"

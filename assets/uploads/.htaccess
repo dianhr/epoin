@@ -1,0 +1,11 @@
+# Matikan eksekusi PHP dan skrip di direktori upload
+Options -Indexes -ExecCGI
+<FilesMatch "(?i)\.(php|phtml|php[3-8]|phar|pl|py|jsp|asp|aspx|cgi|sh)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
