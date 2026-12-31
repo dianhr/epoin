@@ -8,6 +8,14 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 
 require_once __DIR__ . '/api/bootstrap.php';
 
+if (isset($_GET['action']) && $_GET['action'] === 'train_ews_model') {
+    require_once __DIR__ . '/../../includes/bk_ews_ml_helper.php';
+    $trainedBy = trim((string)($_SESSION['nama_user'] ?? ($_SESSION['username'] ?? 'Kurikulum')));
+    $resTrain = bk_ews_train_model($conn, $trainedBy);
+    echo json_encode($resTrain, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 $req_tab = trim((string)($_GET['tab'] ?? 'beranda'));
 if (!in_array($req_tab, $allowed_tabs, true)) {
     http_response_code(400);

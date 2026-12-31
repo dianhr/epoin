@@ -59,6 +59,13 @@ if ($id_kelas_walas <= 0) {
     exit;
 }
 
+if (isset($_GET['action']) && $_GET['action'] === 'train_ews_model') {
+    $trainedBy = trim((string)($_SESSION['nama_user'] ?? ($_SESSION['username'] ?? 'Wali Kelas')));
+    $resTrain = bk_ews_train_model($conn, $trainedBy);
+    echo json_encode($resTrain, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
 $ews = bk_ews_analyze($conn, ['id_kelas' => $id_kelas_walas]);
 
 echo json_encode([

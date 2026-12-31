@@ -561,7 +561,101 @@ function trainBkEwsModel(btn) {
         });
 }
 
+const _bkEwsChartMap = {};
+
+function renderBkEwsWeeklyChart(canvasId, payloadId) {
+    const canvas = document.getElementById(canvasId);
+    const payloadEl = document.getElementById(payloadId);
+    if (!canvas || !payloadEl || typeof Chart === 'undefined') return;
+
+    let rows = [];
+    try { rows = JSON.parse(payloadEl.textContent || '[]'); } catch (e) { return; }
+    if (!Array.isArray(rows) || rows.length === 0) return;
+
+    if (_bkEwsChartMap[canvasId]) {
+        try { _bkEwsChartMap[canvasId].destroy(); } catch (e) {}
+        delete _bkEwsChartMap[canvasId];
+    }
+
+    const labels = rows.map(r => r.label || r.short_label || r.week_key);
+    _bkEwsChartMap[canvasId] = new Chart(canvas, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Risiko Tinggi (Kritis ≥70%)',
+                    data: rows.map(r => Number(r.risiko_tinggi || 0)),
+                    borderColor: '#dc2626',
+                    backgroundColor: 'rgba(220, 38, 38, 0.12)',
+                    borderWidth: 3,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: '#dc2626',
+                    tension: 0.28,
+                    fill: true,
+                },
+                {
+                    label: 'Waspada (EWS 40%–69%)',
+                    data: rows.map(r => Number(r.risiko_sedang || 0)),
+                    borderColor: '#d97706',
+                    backgroundColor: 'rgba(217, 119, 6, 0.10)',
+                    borderWidth: 2.5,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: '#d97706',
+                    tension: 0.28,
+                    fill: true,
+                },
+                {
+                    label: 'Anomali Statistik (Z ≥ +1.5σ)',
+                    data: rows.map(r => Number(r.anomali_count || 0)),
+                    borderColor: '#2563eb',
+                    backgroundColor: 'rgba(37, 99, 235, 0.08)',
+                    borderWidth: 2.5,
+                    borderDash: [6, 4],
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: '#2563eb',
+                    tension: 0.28,
+                    fill: false,
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { boxWidth: 14, padding: 14, font: { size: 12, weight: '600' } }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function (ctx) {
+                            return ' ' + ctx.dataset.label + ': ' + Number(ctx.parsed.y || 0).toLocaleString('id-ID') + ' siswa';
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: { precision: 0 },
+                    title: { display: true, text: 'Jumlah Siswa', font: { size: 11, weight: 'bold' } }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { size: 11 } }
+                }
+            }
+        }
+    });
+}
+
 function bindBkEwsEvents() {
+    renderBkEwsWeeklyChart('bkEwsWeeklyChart', 'bkEwsWeeklyPayload');
     ['ewsFilterLevel', 'ewsFilterFokus', 'ewsFilterKelas', 'ewsPerPage'].forEach(id => {
         const el = document.getElementById(id);
         if (el && !el.dataset.bkBound) {
@@ -635,6 +729,9 @@ window.loadBkTab = function (tabName, forceRefresh, extraParams) {
 };
 
 document.addEventListener('DOMContentLoaded', function () {
+    // Render grafik resume mingguan EWS di Beranda (Ringkasan)
+    renderBkEwsWeeklyChart('bkRingkasanEwsChart', 'bkRingkasanEwsPayload');
+
     // Lazy-load tab saat diklik (Bootstrap tab event)
     document.querySelectorAll('[data-bs-toggle="tab"][data-bk-tab]').forEach(btn => {
         btn.addEventListener('shown.bs.tab', function () {

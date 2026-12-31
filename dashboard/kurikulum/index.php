@@ -563,6 +563,33 @@ window.krFilterEws = function () {
         tr.classList.toggle('d-none', !(okL && okK && okQ));
     });
 };
+window.trainKrEwsModel = function (btn) {
+    if (!confirm('Latih ulang model Machine Learning EWS dari data historis sekolah sekarang?')) return;
+    var origHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Melatih Model...';
+    }
+    fetch('ajax_kurikulum.php?action=train_ews_model', { method: 'POST', credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+            alert((res && res.message) ? res.message : 'Proses pelatihan selesai.');
+            if (res && res.status === 'success') {
+                if (typeof window.loadKrTab === 'function') window.loadKrTab('ews', true);
+                else window.location.reload();
+            } else if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        })
+        .catch(function () {
+            alert('Terjadi kesalahan jaringan saat melatih model EWS.');
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        });
+};
 </script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>

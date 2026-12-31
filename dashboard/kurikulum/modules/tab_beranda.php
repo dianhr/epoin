@@ -1,3 +1,182 @@
+            <!-- BAR AKSI CETAK RESUME 3 GRAFIK BERANDA -->
+            <?php
+            $krBulanIndo = [
+                1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+                5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+                9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+            ];
+            $krPrintMetaPayload = [
+                'ta_guru'       => (string)($kr_guru_monthly['selected_ta'] ?? $tahun_aktif ?? ''),
+                'avg_agregat'   => (float)($kr_guru_monthly['avg_agregat'] ?? 0),
+                'trend_label'   => (string)($kr_guru_monthly['trend_label'] ?? '-'),
+                'abs_label'     => (string)($br_abs_label ?? ''),
+                'top5_kelas'    => array_map(function ($k) {
+                    return [
+                        'nama_kelas' => (string)($k['nama_kelas'] ?? '-'),
+                        'nama_walas' => (string)($k['nama_walas'] ?? '-'),
+                        'jml_hari'   => (int)($k['jml_hari'] ?? 0),
+                    ];
+                }, $br_abs_top5 ?? []),
+                'tanggal_cetak' => date('j') . ' ' . ($krBulanIndo[(int)date('n')] ?? date('F')) . ' ' . date('Y'),
+                'signatories'   => $kr_print_signatories ?? [],
+            ];
+            ?>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 bg-white border rounded-4 px-3 py-2 mb-3 shadow-sm">
+                <div class="small text-muted">
+                    <i class="bi bi-printer-fill text-success me-1"></i>
+                    <strong>Cetak Laporan Beranda Kurikulum:</strong> Grafik Analisa Absensi Murid Mingguan, Analisa Kinerja Guru, &amp; Kelas Paling Rajin Kirim Absen.
+                </div>
+                <button type="button" class="btn btn-warning btn-sm fw-bold text-dark rounded-pill px-3" onclick="if(typeof window.printKrBerandaCharts==='function') window.printKrBerandaCharts();">
+                    <i class="bi bi-printer-fill me-1"></i>Cetak Resume Grafik (F4)
+                </button>
+                <script type="application/json" id="krBerandaPrintMeta"><?= json_encode($krPrintMetaPayload, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
+            </div>
+
+            <!-- GRAFIK RESUME MINGGUAN EWS (8 MINGGU TERAKHIR) -->
+            <?php
+            $kr_ews_weekly = isset($ews_weekly_history) && is_array($ews_weekly_history) ? $ews_weekly_history : [];
+            $krLatestWeek = !empty($kr_ews_weekly) ? $kr_ews_weekly[count($kr_ews_weekly) - 1] : null;
+            $krFmtWow = static function ($d): string {
+                if ($d === null) return 'Minggu pertama';
+                if ($d > 0) return '+' . $d . ' vs minggu lalu';
+                if ($d < 0) return $d . ' vs minggu lalu';
+                return 'Tetap vs minggu lalu';
+            };
+            $krWowCls = static function ($d): string {
+                if ($d === null || $d === 0) return 'bg-secondary-subtle text-secondary';
+                return $d > 0 ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success';
+            };
+            ?>
+            <div class="kr-panel mb-4" style="border-top: 3px solid #065f46;">
+                <div class="kr-panel-head">
+                    <div class="min-w-0">
+                        <h5 class="mb-0"><i class="bi bi-graph-up-arrow text-success me-2"></i>Grafik Analisa Absensi Murid Mingguan</h5>
+                        <small class="text-muted d-block mt-1">Perkembangan mingguan jumlah siswa <strong>Risiko Tinggi (&ge;70%)</strong>, <strong>Waspada (40&ndash;69%)</strong>, dan <strong>Anomali Statistik (Z &ge; +1.5&sigma;)</strong>.</small>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <?php if ($krLatestWeek): ?>
+                            <span class="badge rounded-pill <?= $krWowCls($krLatestWeek['delta_tinggi']) ?>">
+                                Kritis (<?= number_format((int)$krLatestWeek['risiko_tinggi']) ?>): <?= htmlspecialchars($krFmtWow($krLatestWeek['delta_tinggi'])) ?>
+                            </span>
+                            <span class="badge rounded-pill <?= $krWowCls($krLatestWeek['delta_sedang']) ?>">
+                                Waspada (<?= number_format((int)$krLatestWeek['risiko_sedang']) ?>): <?= htmlspecialchars($krFmtWow($krLatestWeek['delta_sedang'])) ?>
+                            </span>
+                            <span class="badge rounded-pill <?= $krWowCls($krLatestWeek['delta_anomali']) ?>">
+                                Anomali (<?= number_format((int)$krLatestWeek['anomali_count']) ?>): <?= htmlspecialchars($krFmtWow($krLatestWeek['delta_anomali'])) ?>
+                            </span>
+                        <?php endif; ?>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#krBerandaEwsTableWrap" aria-expanded="false">
+                            <i class="bi bi-table me-1"></i>Rincian Tabel
+                        </button>
+                        <button type="button" class="btn btn-sm btn-success rounded-pill px-3" onclick="var b=document.querySelector('[data-tab=\'ews\']'); if(b){b.click();} else if(typeof window.loadKrTab==='function'){window.loadKrTab('ews',false);}">
+                            <i class="bi bi-cpu-fill me-1"></i>Detail EWS
+                        </button>
+                    </div>
+                </div>
+                <div class="p-3 p-md-4">
+                    <div style="position:relative; height:290px; width:100%;">
+                        <canvas id="krBerandaEwsChart"></canvas>
+                    </div>
+                    <div class="collapse mt-3" id="krBerandaEwsTableWrap">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered table-hover align-middle mb-0 text-center small">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th class="text-start">Minggu (Rentang Tanggal)</th>
+                                        <th class="text-danger">Risiko Tinggi (&ge;70%)</th>
+                                        <th class="text-warning-emphasis">Waspada (40&ndash;69%)</th>
+                                        <th class="text-primary">Anomali Statistik</th>
+                                        <th>Total Dianalisis</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($kr_ews_weekly as $wk): ?>
+                                    <tr class="<?= !empty($wk['is_current']) ? 'table-success fw-semibold' : '' ?>">
+                                        <td class="text-start">
+                                            <?= htmlspecialchars((string)$wk['label']) ?>
+                                            <?php if (!empty($wk['is_current'])): ?>
+                                                <span class="badge bg-success ms-1" style="font-size:0.65rem;">Minggu Ini</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="text-danger fw-bold"><?= number_format((int)$wk['risiko_tinggi']) ?></td>
+                                        <td class="text-warning-emphasis fw-bold"><?= number_format((int)$wk['risiko_sedang']) ?></td>
+                                        <td class="text-primary fw-bold"><?= number_format((int)$wk['anomali_count']) ?></td>
+                                        <td><?= number_format((int)$wk['total_dianalisis']) ?></td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <script type="application/json" id="krBerandaEwsPayload"><?= json_encode($kr_ews_weekly, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
+                </div>
+            </div>
+
+            <!-- GRAFIK RESUME ANALISA ML KINERJA GURU PER BULAN (TAHUN AJARAN) -->
+            <?php
+            $krGm = isset($kr_guru_monthly) && is_array($kr_guru_monthly) ? $kr_guru_monthly : [];
+            $krGmTa = (string)($krGm['selected_ta'] ?? '');
+            $krGmOpts = isset($krGm['ta_options']) && is_array($krGm['ta_options']) ? $krGm['ta_options'] : [];
+            $krGmRows = isset($krGm['rows']) && is_array($krGm['rows']) ? $krGm['rows'] : [];
+            ?>
+            <div class="kr-panel mb-4" style="border-top: 3px solid #0284c7;">
+                <div class="kr-panel-head">
+                    <div class="min-w-0">
+                        <h5 class="mb-0"><i class="bi bi-cpu-fill text-primary me-2"></i>Grafik Resume Analisa Kinerja Guru &mdash; TA <?= htmlspecialchars($krGmTa) ?></h5>
+                        <small class="text-muted d-block mt-1">
+                            Perkembangan <strong>% Kehadiran &amp; Realisasi Kelas per Bulan</strong> serta <strong>Klaster Kinerja Guru per Bulan</strong> (Juli &ndash; Juni).
+                        </small>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <span class="badge rounded-pill px-3 py-2" style="background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0;">
+                            Agregat TA: <strong><?= number_format((float)($krGm['avg_agregat'] ?? 0), 1) ?>%</strong>
+                        </span>
+                        <span class="badge rounded-pill bg-light border px-3 py-2" style="color:<?= htmlspecialchars((string)($krGm['trend_color'] ?? '#64748b')) ?>;">
+                            Tren: <strong><?= htmlspecialchars((string)($krGm['trend_label'] ?? '-')) ?></strong>
+                        </span>
+                        <form method="GET" class="d-inline-flex align-items-center gap-1">
+                            <input type="hidden" name="tab" value="beranda">
+                            <select name="kr_ta_guru" class="form-select form-select-sm fw-semibold" style="width:auto;" onchange="this.form.submit()" title="Pilih Tahun Ajaran">
+                                <?php foreach ($krGmOpts as $taOpt): ?>
+                                    <option value="<?= htmlspecialchars($taOpt) ?>" <?= $taOpt === $krGmTa ? 'selected' : '' ?>>TA <?= htmlspecialchars($taOpt) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </form>
+                    </div>
+                </div>
+                <div class="p-3 p-md-4">
+                    <div class="row g-3">
+                        <div class="col-12 col-xl-7">
+                            <div class="bg-white border rounded-4 p-3 h-100">
+                                <div class="fw-bold small text-dark mb-1">
+                                    <i class="bi bi-graph-up-arrow text-success me-1"></i>1. Perkembangan % Kehadiran &amp; Realisasi Kelas per Bulan
+                                </div>
+                                <div class="text-muted mb-2" style="font-size:0.75rem;">
+                                    Garis: % Kehadiran Agregat &amp; Rata-Rata Guru Aktif &bull; Batang: Total Realisasi Kelas
+                                </div>
+                                <div style="position:relative; height:295px; width:100%;">
+                                    <canvas id="krBerandaGuruTrenChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-xl-5">
+                            <div class="bg-white border rounded-4 p-3 h-100">
+                                <div class="fw-bold small text-dark mb-1">
+                                    <i class="bi bi-bar-chart-steps text-primary me-1"></i>2. Perkembangan Klaster Kinerja Guru per Bulan
+                                </div>
+                                <div class="text-muted mb-2" style="font-size:0.75rem;">
+                                    Distribusi guru: Teladan (&ge;85%), Monitoring (65&ndash;84%), Risiko (45&ndash;64%), Prioritas (&lt;45%)
+                                </div>
+                                <div style="position:relative; height:295px; width:100%;">
+                                    <canvas id="krBerandaGuruKlasterChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <script type="application/json" id="krBerandaGuruMonthlyPayload"><?= json_encode($krGmRows, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
+                </div>
+            </div>
+
             <!-- PANEL PERINGKAT SISWA TERBAIK (PER SEKOLAH, PER ANGKATAN, PER JURUSAN & PER KELAS) -->
             <div class="kr-panel mb-4" style="border-top: 3px solid #d97706;">
                 <div class="kr-panel-head">
@@ -362,117 +541,5 @@
                         </div>
                         <?php endif; ?>
                     <?php endif; ?>
-                </div>
-            </div>
-
-            <!-- PANEL AKSES CEPAT BIDANG KURIKULUM -->
-            <div class="kr-panel">
-                <div class="kr-panel-head">
-                    <div>
-                        <h5><i class="bi bi-grid-fill text-success me-2"></i>Akses Cepat Layanan Kurikulum</h5>
-                        <small class="text-muted">Navigasi cepat ke seluruh modul kurikulum Tahun Ajaran <?= htmlspecialchars($tahun_aktif) ?>.</small>
-                    </div>
-                </div>
-                <div class="p-3 p-md-4">
-                    <div class="row g-3">
-                        <div class="col-md-6 col-xl-4">
-                            <div class="border rounded-4 p-3 h-100 bg-light d-flex flex-column justify-content-between">
-                                <div>
-                                    <div class="d-flex align-items-center justify-content-between mb-2">
-                                        <span class="fw-bold text-success"><i class="bi bi-file-earmark-bar-graph-fill me-2"></i>Rapor Pendidikan &amp; SPMI</span>
-                                        <span class="badge bg-success-subtle text-success rounded-pill"><?= $rp_stat['total'] ?> indikator</span>
-                                    </div>
-                                    <p class="small text-muted mb-3">Kelola data Rapor Pendidikan, Analisis SPMI (PPEPP), dan Rencana RKAS berbasis PBD.</p>
-                                </div>
-                                <div class="d-flex flex-wrap gap-2">
-                                    <button type="button" class="btn btn-success btn-sm rounded-pill px-3" onclick="switchKrTab('tab-rapor-btn')">Input Rapor</button>
-                                    <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-3" onclick="switchKrTab('tab-spmi-btn')">SPMI</button>
-                                    <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-3" onclick="switchKrTab('tab-rkas-btn')">RKAS</button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6 col-xl-4">
-                            <div class="border rounded-4 p-3 h-100 bg-light d-flex flex-column justify-content-between">
-                                <div>
-                                    <div class="d-flex align-items-center justify-content-between mb-2">
-                                        <span class="fw-bold text-primary"><i class="bi bi-book-half me-2"></i>Manajemen Pelajaran</span>
-                                        <span class="badge bg-primary-subtle text-primary rounded-pill"><?= count($daftar_mapel) ?> mapel</span>
-                                    </div>
-                                    <p class="small text-muted mb-3">Atur daftar mata pelajaran, kategori, kelas, wali kelas, pengampu, dan jadwal pelajaran.</p>
-                                </div>
-                                <div class="d-flex flex-wrap gap-2">
-                                    <button type="button" class="btn btn-primary btn-sm rounded-pill px-3" onclick="switchKrTab('tab-mapel-btn')">Pelajaran</button>
-                                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="switchKrTab('tab-kelas-btn')">Kelas</button>
-                                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="switchKrTab('tab-jadwal-btn')">Jadwal</button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6 col-xl-4">
-                            <div class="border rounded-4 p-3 h-100 bg-light d-flex flex-column justify-content-between">
-                                <div>
-                                    <div class="d-flex align-items-center justify-content-between mb-2">
-                                        <span class="fw-bold text-warning-emphasis"><i class="bi bi-clipboard2-data-fill me-2"></i>Evaluasi &amp; Nilai</span>
-                                        <?php if ($mon_stat['belum'] > 0): ?>
-                                            <span class="badge bg-danger-subtle text-danger rounded-pill"><?= $mon_stat['belum'] ?> belum kirim</span>
-                                        <?php else: ?>
-                                            <span class="badge bg-success-subtle text-success rounded-pill">Lengkap</span>
-                                        <?php endif; ?>
-                                    </div>
-                                    <p class="small text-muted mb-3">Pantau keterisian nilai guru, kelola nilai semester, US, ujian praktek, leger, dan e-Rapor.</p>
-                                </div>
-                                <div class="d-flex flex-wrap gap-2">
-                                    <button type="button" class="btn btn-warning text-dark btn-sm rounded-pill px-3 fw-semibold" onclick="switchKrTab('tab-eval_monitoring-btn')">Monitoring</button>
-                                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="switchKrTab('tab-eval_leger-btn')">Leger</button>
-                                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="switchKrTab('tab-eval_rapor-btn')">Rapor</button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6 col-xl-4">
-                            <div class="border rounded-4 p-3 h-100 bg-light d-flex flex-column justify-content-between">
-                                <div>
-                                    <div class="d-flex align-items-center justify-content-between mb-2">
-                                        <span class="fw-bold text-success"><i class="bi bi-people-fill me-2"></i>Data Siswa</span>
-                                        <span class="badge bg-success-subtle text-success rounded-pill"><?= number_format($kr_total_siswa, 0, ',', '.') ?> siswa</span>
-                                    </div>
-                                    <p class="small text-muted mb-3">Lihat daftar lengkap siswa (Nama, NIS, NISN, Kelas, dan Wali Kelas) dengan filter cepat &amp; export CSV.</p>
-                                </div>
-                                <div>
-                                    <button type="button" class="btn btn-success btn-sm rounded-pill px-3" onclick="switchKrTab('tab-data_siswa-btn')">Buka Data Siswa</button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6 col-xl-4">
-                            <div class="border rounded-4 p-3 h-100 bg-light d-flex flex-column justify-content-between">
-                                <div>
-                                    <div class="d-flex align-items-center justify-content-between mb-2">
-                                        <span class="fw-bold text-info-emphasis"><i class="bi bi-award-fill me-2"></i>Kokurikuler</span>
-                                        <span class="badge bg-info-subtle text-info-emphasis rounded-pill"><?= count($daftar_kokurikuler) ?> kegiatan</span>
-                                    </div>
-                                    <p class="small text-muted mb-3">Atur daftar jenis dan deskripsi kegiatan kokurikuler yang akan diisi wali kelas di rapor.</p>
-                                </div>
-                                <div>
-                                    <button type="button" class="btn btn-outline-success btn-sm rounded-pill px-3" onclick="switchKrTab('tab-kokurikuler-btn')">Kelola Kokurikuler</button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="col-md-6 col-xl-4">
-                            <div class="border rounded-4 p-3 h-100 bg-light d-flex flex-column justify-content-between">
-                                <div>
-                                    <div class="d-flex align-items-center justify-content-between mb-2">
-                                        <span class="fw-bold text-secondary"><i class="bi bi-file-earmark-plus-fill me-2"></i>Rapor Kosong / Manual</span>
-                                    </div>
-                                    <p class="small text-muted mb-3">Buat format rapor manual/kosong untuk kebutuhan perbaikan rapor dan kirimkan sementara ke wali kelas.</p>
-                                </div>
-                                <div>
-                                    <a href="../rapor/rapor_manual.php" class="btn btn-outline-secondary btn-sm rounded-pill px-3">Buka Rapor Kosong</a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
                 </div>
             </div>

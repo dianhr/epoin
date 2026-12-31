@@ -1312,11 +1312,329 @@ window.initBerandaAbsenChart = function initBerandaAbsenChart() {
         });
     }
 
+    window._krEwsChartMap = window._krEwsChartMap || {};
+    window.initKrEwsWeeklyChart = function (canvasId, payloadId) {
+        const canvas = document.getElementById(canvasId);
+        const payloadEl = document.getElementById(payloadId);
+        if (!canvas || !payloadEl || typeof Chart === 'undefined') return;
+
+        let rows = [];
+        try { rows = JSON.parse(payloadEl.textContent || '[]'); } catch (e) { return; }
+        if (!Array.isArray(rows) || rows.length === 0) return;
+
+        if (window._krEwsChartMap[canvasId]) {
+            try { window._krEwsChartMap[canvasId].destroy(); } catch (e) {}
+            delete window._krEwsChartMap[canvasId];
+        }
+
+        const labels = rows.map(function (r) { return r.label || r.short_label || r.week_key; });
+        window._krEwsChartMap[canvasId] = new Chart(canvas, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Risiko Tinggi (Kritis ≥70%)',
+                        data: rows.map(function (r) { return Number(r.risiko_tinggi || 0); }),
+                        borderColor: '#dc2626',
+                        backgroundColor: 'rgba(220, 38, 38, 0.12)',
+                        borderWidth: 3,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: '#dc2626',
+                        tension: 0.28,
+                        fill: true,
+                    },
+                    {
+                        label: 'Waspada (EWS 40%–69%)',
+                        data: rows.map(function (r) { return Number(r.risiko_sedang || 0); }),
+                        borderColor: '#d97706',
+                        backgroundColor: 'rgba(217, 119, 6, 0.10)',
+                        borderWidth: 2.5,
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: '#d97706',
+                        tension: 0.28,
+                        fill: true,
+                    },
+                    {
+                        label: 'Anomali Statistik (Z ≥ +1.5σ)',
+                        data: rows.map(function (r) { return Number(r.anomali_count || 0); }),
+                        borderColor: '#2563eb',
+                        backgroundColor: 'rgba(37, 99, 235, 0.08)',
+                        borderWidth: 2.5,
+                        borderDash: [6, 4],
+                        pointRadius: 4,
+                        pointHoverRadius: 6,
+                        pointBackgroundColor: '#2563eb',
+                        tension: 0.28,
+                        fill: false,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { boxWidth: 14, padding: 14, font: { size: 12, weight: '600' } }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function (ctx) {
+                                return ' ' + ctx.dataset.label + ': ' + Number(ctx.parsed.y || 0).toLocaleString('id-ID') + ' siswa';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { precision: 0 },
+                        title: { display: true, text: 'Jumlah Siswa', font: { size: 11, weight: 'bold' } }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { font: { size: 11 } }
+                    }
+                }
+            }
+        });
+    };
+
+    window.initKrBerandaGuruCharts = function () {
+        const payloadEl = document.getElementById('krBerandaGuruMonthlyPayload');
+        if (!payloadEl || typeof Chart === 'undefined') return;
+
+        let rows = [];
+        try { rows = JSON.parse(payloadEl.textContent || '[]'); } catch (e) { return; }
+        if (!Array.isArray(rows) || rows.length === 0) return;
+
+        const labels = rows.map(function (r) { return r.short || r.label || r.ym; });
+
+        // 1. Grafik Perkembangan % Kehadiran & Realisasi Kelas per Bulan
+        const c1 = document.getElementById('krBerandaGuruTrenChart');
+        if (c1) {
+            if (window._krEwsChartMap['krBerandaGuruTrenChart']) {
+                try { window._krEwsChartMap['krBerandaGuruTrenChart'].destroy(); } catch (e) {}
+            }
+            window._krEwsChartMap['krBerandaGuruTrenChart'] = new Chart(c1, {
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            type: 'line',
+                            label: '% Kehadiran Agregat',
+                            data: rows.map(function (r) { return r.hari_kerja > 0 ? Number(r.pct_agregat || 0) : null; }),
+                            borderColor: '#059669',
+                            backgroundColor: 'rgba(5, 150, 105, 0.14)',
+                            borderWidth: 3,
+                            pointRadius: 4,
+                            pointBackgroundColor: '#059669',
+                            tension: 0.25,
+                            spanGaps: true,
+                            yAxisID: 'yPct',
+                            order: 1
+                        },
+                        {
+                            type: 'line',
+                            label: '% Rata-Rata Guru Aktif',
+                            data: rows.map(function (r) { return r.hari_kerja > 0 ? Number(r.pct_rata_guru || 0) : null; }),
+                            borderColor: '#0284c7',
+                            borderDash: [5, 4],
+                            borderWidth: 2,
+                            pointRadius: 3,
+                            pointBackgroundColor: '#0284c7',
+                            tension: 0.25,
+                            spanGaps: true,
+                            yAxisID: 'yPct',
+                            order: 2
+                        },
+                        {
+                            type: 'bar',
+                            label: 'Total Realisasi (Kelas)',
+                            data: rows.map(function (r) { return Number(r.total_realisasi || 0); }),
+                            backgroundColor: 'rgba(16, 185, 129, 0.24)',
+                            borderColor: 'rgba(16, 185, 129, 0.6)',
+                            borderWidth: 1,
+                            borderRadius: 6,
+                            yAxisID: 'yKelas',
+                            order: 3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } }
+                    },
+                    scales: {
+                        yPct: {
+                            type: 'linear',
+                            position: 'left',
+                            min: 0,
+                            max: 110,
+                            ticks: { callback: function (v) { return v + '%'; } },
+                            title: { display: true, text: '% Kehadiran', font: { size: 11, weight: 'bold' } }
+                        },
+                        yKelas: {
+                            type: 'linear',
+                            position: 'right',
+                            beginAtZero: true,
+                            grid: { drawOnChartArea: false },
+                            title: { display: true, text: 'Realisasi Kelas', font: { size: 11, weight: 'bold' } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 2. Grafik Perkembangan Klaster Kinerja Guru per Bulan
+        const c2 = document.getElementById('krBerandaGuruKlasterChart');
+        if (c2) {
+            if (window._krEwsChartMap['krBerandaGuruKlasterChart']) {
+                try { window._krEwsChartMap['krBerandaGuruKlasterChart'].destroy(); } catch (e) {}
+            }
+            window._krEwsChartMap['krBerandaGuruKlasterChart'] = new Chart(c2, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: 'Teladan (≥85%)', data: rows.map(function (r) { return Number(r.teladan || 0); }), backgroundColor: '#10b981', borderRadius: 3 },
+                        { label: 'Monitoring (65–84%)', data: rows.map(function (r) { return Number(r.monitoring || 0); }), backgroundColor: '#38bdf8', borderRadius: 3 },
+                        { label: 'Risiko (45–64%)', data: rows.map(function (r) { return Number(r.risiko || 0); }), backgroundColor: '#f59e0b', borderRadius: 3 },
+                        { label: 'Prioritas (<45%)', data: rows.map(function (r) { return Number(r.prioritas || 0); }), backgroundColor: '#ef4444', borderRadius: 3 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 11 } } }
+                    },
+                    scales: {
+                        x: { stacked: true },
+                        y: { stacked: true, beginAtZero: true, title: { display: true, text: 'Jumlah Guru', font: { size: 11, weight: 'bold' } } }
+                    }
+                }
+            });
+        }
+    };
+
+    window.printKrBerandaCharts = function () {
+        const esc = function (s) {
+            return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        };
+        const getImg = function (id) {
+            const c = document.getElementById(id);
+            if (!c || typeof c.toDataURL !== 'function') return '';
+            try { return c.toDataURL('image/png'); } catch (e) { return ''; }
+        };
+
+        const imgEws         = getImg('krBerandaEwsChart');
+        const imgGuruTren    = getImg('krBerandaGuruTrenChart');
+        const imgGuruKlaster = getImg('krBerandaGuruKlasterChart');
+        const imgAbsenRajin  = getImg('krChartAbsenRajin');
+
+        let meta = {};
+        const metaEl = document.getElementById('krBerandaPrintMeta');
+        if (metaEl) {
+            try { meta = JSON.parse(metaEl.textContent || '{}'); } catch (e) {}
+        }
+        let ewsRows = [];
+        const ewsEl = document.getElementById('krBerandaEwsPayload');
+        if (ewsEl) {
+            try { ewsRows = JSON.parse(ewsEl.textContent || '[]'); } catch (e) {}
+        }
+
+        const lastEws = ewsRows.length > 0 ? ewsRows[ewsRows.length - 1] : null;
+        const ewsSummary = lastEws
+            ? ('Minggu Ini (' + esc(lastEws.label) + '): Risiko Tinggi <strong>' + Number(lastEws.risiko_tinggi || 0) + '</strong> siswa &bull; Waspada <strong>' + Number(lastEws.risiko_sedang || 0) + '</strong> siswa &bull; Anomali Statistik <strong>' + Number(lastEws.anomali_count || 0) + '</strong> siswa.')
+            : 'Data tren 8 minggu terakhir.';
+
+        const top5 = Array.isArray(meta.top5_kelas) ? meta.top5_kelas : [];
+        const top5Html = top5.length > 0
+            ? ('<div style="margin-top:5px;font-size:8.6pt;"><strong>Top 5 Kelas Paling Rajin (' + esc(meta.abs_label || '') + '):</strong> ' +
+                top5.map(function (k, i) { return (i + 1) + '. ' + esc(k.nama_kelas) + ' (' + k.jml_hari + ' hr)'; }).join(' &bull; ') + '</div>')
+            : '';
+
+        const sig = meta.signatories || {};
+        const win = window.open('', '_blank', 'width=940,height=820');
+        if (!win) { alert('Izinkan popup browser untuk mencetak laporan.'); return; }
+
+        win.document.write(
+            '<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8">' +
+            '<title>Laporan Resume Grafik Beranda Kurikulum</title>' +
+            '<style>' +
+            '@page { size: 215mm 330mm; margin: 9mm 12mm; }' +
+            'body { font-family: "Times New Roman", serif; color:#000; margin:0; padding:8px; background:#fff; font-size:9.5pt; -webkit-print-color-adjust:exact; print-color-adjust:exact; }' +
+            '.kop { text-align:center; border-bottom:3px double #000; padding-bottom:5px; margin-bottom:8px; }' +
+            '.kop h3 { margin:0; font-size:13.5pt; text-transform:uppercase; }' +
+            '.kop p { margin:2px 0 0; font-size:8.8pt; }' +
+            '.judul { text-align:center; margin-bottom:8px; }' +
+            '.judul h4 { margin:0; font-size:11pt; text-decoration:underline; text-transform:uppercase; }' +
+            '.sec-title { font-weight:bold; font-size:9.8pt; margin:7px 0 4px; border-left:4px solid #065f46; padding-left:7px; }' +
+            '.box { border:1px solid #000; padding:6px 8px; margin-bottom:7px; background:#fff; page-break-inside:avoid; }' +
+            '.sub { font-size:8.6pt; color:#1e293b; margin-bottom:4px; }' +
+            '.chart-img { width:100%; height:auto; max-height:175px; object-fit:contain; display:block; margin:0 auto; }' +
+            '.grid-2 { display:grid; grid-template-columns:1.25fr 1fr; gap:8px; }' +
+            '.sub-card { border:1px solid #cbd5e1; padding:5px; text-align:center; }' +
+            '.sub-card img { width:100%; height:auto; max-height:165px; object-fit:contain; }' +
+            '.ttd { width:100%; margin-top:10px; font-size:9.8pt; page-break-inside:avoid; }' +
+            '.ttd td { width:50%; text-align:center; vertical-align:top; }' +
+            '.ttd-sp { height:44px; }' +
+            '</style></head><body>' +
+            '<div class="kop"><h3>SMK NEGERI 1 CIKAMPEK</h3><p>Bidang Kurikulum &mdash; Laporan Resume Grafik Monitoring Akademik &amp; Kedisiplinan</p></div>' +
+            '<div class="judul"><h4>RESUME GRAFIK BERANDA KURIKULUM (TA ' + esc(meta.ta_guru || '') + ')</h4></div>' +
+
+            '<div class="sec-title">1. Grafik Analisa Absensi Murid Mingguan</div>' +
+            '<div class="box">' +
+            '<div class="sub">' + ewsSummary + '</div>' +
+            (imgEws ? '<img class="chart-img" src="' + imgEws + '" alt="Grafik Analisa Absensi Murid Mingguan">' : '<div class="sub">Grafik belum tersedia.</div>') +
+            '</div>' +
+
+            '<div class="sec-title">2. Grafik Resume Analisa Kinerja Guru (TA ' + esc(meta.ta_guru || '') + ')</div>' +
+            '<div class="box">' +
+            '<div class="sub">Capaian Agregat TA: <strong>' + Number(meta.avg_agregat || 0).toFixed(1) + '%</strong> &bull; Arah Tren Bulanan: <strong>' + esc(meta.trend_label || '-') + '</strong></div>' +
+            '<div class="grid-2">' +
+            '<div class="sub-card"><div style="font-size:8.2pt;font-weight:bold;margin-bottom:3px;">Perkembangan % Kehadiran &amp; Realisasi Kelas per Bulan</div>' +
+            (imgGuruTren ? '<img src="' + imgGuruTren + '">' : '') + '</div>' +
+            '<div class="sub-card"><div style="font-size:8.2pt;font-weight:bold;margin-bottom:3px;">Perkembangan Klaster Kinerja Guru per Bulan</div>' +
+            (imgGuruKlaster ? '<img src="' + imgGuruKlaster + '">' : '') + '</div>' +
+            '</div></div>' +
+
+            '<div class="sec-title">3. Grafik Kelas Paling Rajin Kirim Absen (' + esc(meta.abs_label || '') + ')</div>' +
+            '<div class="box">' +
+            (imgAbsenRajin ? '<img class="chart-img" style="max-height:190px;" src="' + imgAbsenRajin + '" alt="Grafik Kelas Paling Rajin Kirim Absen">' : '<div class="sub">Grafik belum tersedia.</div>') +
+            top5Html +
+            '</div>' +
+
+            '<table class="ttd"><tr>' +
+            '<td>Mengetahui,<br>Kepala SMK Negeri 1 Cikampek<div class="ttd-sp"></div><strong><u>' + esc(sig.kepsek_nama || '........................................') + '</u></strong>' +
+            (sig.kepsek_nip ? '<br><span style="font-size:8.8pt;">NIP. ' + esc(sig.kepsek_nip) + '</span>' : '') + '</td>' +
+            '<td>Cikampek, ' + esc(meta.tanggal_cetak || '') + '<br>Wakasek Bidang Kurikulum<div class="ttd-sp"></div><strong><u>' + esc(sig.pelapor_nama || '........................................') + '</u></strong>' +
+            (sig.pelapor_nip ? '<br><span style="font-size:8.8pt;">NIP. ' + esc(sig.pelapor_nip) + '</span>' : '') + '</td>' +
+            '</tr></table>' +
+            '<script>window.onload = function(){ window.print(); };<\/script>' +
+            '</body></html>'
+        );
+        win.document.close();
+    };
+
     function bindDynamicTabWidgets(tabName, container) {
         // Re-bind Beranda chart & live filter
         if (tabName === 'beranda') {
+            if (typeof window.initKrEwsWeeklyChart === 'function') window.initKrEwsWeeklyChart('krBerandaEwsChart', 'krBerandaEwsPayload');
+            if (typeof window.initKrBerandaGuruCharts === 'function') window.initKrBerandaGuruCharts();
             if (typeof window.initBerandaAbsenChart === 'function') window.initBerandaAbsenChart();
             if (typeof window.initBerandaTerbaikFilter === 'function') window.initBerandaTerbaikFilter();
+        }
+        if (tabName === 'ews') {
+            if (typeof window.initKrEwsWeeklyChart === 'function') window.initKrEwsWeeklyChart('krEwsWeeklyChart', 'krEwsWeeklyPayload');
         }
 
         // Re-bind Mapel per Tingkat (+ Tambah, geser urutan, hapus, cari grup)
@@ -1385,8 +1703,13 @@ window.initBerandaAbsenChart = function initBerandaAbsenChart() {
         const pane = document.getElementById('tab-' + tabName);
         if (!pane) return;
         if (!forceRefresh && pane.dataset.loaded === '1') {
-            if (tabName === 'beranda' && typeof window.initBerandaAbsenChart === 'function') {
-                window.initBerandaAbsenChart();
+            if (tabName === 'beranda') {
+                if (typeof window.initKrEwsWeeklyChart === 'function') window.initKrEwsWeeklyChart('krBerandaEwsChart', 'krBerandaEwsPayload');
+                if (typeof window.initKrBerandaGuruCharts === 'function') window.initKrBerandaGuruCharts();
+                if (typeof window.initBerandaAbsenChart === 'function') window.initBerandaAbsenChart();
+            }
+            if (tabName === 'ews' && typeof window.initKrEwsWeeklyChart === 'function') {
+                window.initKrEwsWeeklyChart('krEwsWeeklyChart', 'krEwsWeeklyPayload');
             }
             return;
         }
@@ -1450,6 +1773,13 @@ window.initBerandaAbsenChart = function initBerandaAbsenChart() {
     };
 
     // Jalankan initializer untuk tab yang sudah ter-render SSR saat halaman pertama dibuka
+    if (typeof window.initKrEwsWeeklyChart === 'function') {
+        window.initKrEwsWeeklyChart('krBerandaEwsChart', 'krBerandaEwsPayload');
+        window.initKrEwsWeeklyChart('krEwsWeeklyChart', 'krEwsWeeklyPayload');
+    }
+    if (typeof window.initKrBerandaGuruCharts === 'function') {
+        window.initKrBerandaGuruCharts();
+    }
     if (typeof window.initKrMapelTingkat === 'function') window.initKrMapelTingkat();
     if (typeof window.initPengampuDataPelajaran === 'function') window.initPengampuDataPelajaran();
     if (typeof window.initBerandaAbsenChart === 'function') window.initBerandaAbsenChart();

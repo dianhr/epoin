@@ -875,10 +875,55 @@ if ($kr_need(["shell", "kotak_saran"])) {
 
 $ews_result = ['summary' => [], 'items' => []];
 $daftar_kelas_ews = [];
+$ews_weekly_history = [];
 if ($kr_need(["ews"])) {
     require_once dirname(__DIR__, 3) . '/includes/bk_ews_ml_helper.php';
     $ews_result = bk_ews_analyze($conn);
     $daftar_kelas_ews = $daftar_kelas;
+    $ews_weekly_history = bk_ews_get_weekly_history($conn, 8);
+} elseif ($kr_need(["beranda"])) {
+    require_once dirname(__DIR__, 3) . '/includes/bk_ews_ml_helper.php';
+    $ews_weekly_history = bk_ews_get_weekly_history($conn, 8);
+    $lastWkKr = !empty($ews_weekly_history) ? $ews_weekly_history[count($ews_weekly_history) - 1] : null;
+    if (!$lastWkKr || (int)($lastWkKr['total_dianalisis'] ?? 0) === 0) {
+        bk_ews_analyze($conn);
+        $ews_weekly_history = bk_ews_get_weekly_history($conn, 8);
+    }
+}
+
+$kr_guru_monthly = ['selected_ta' => '', 'ta_options' => [], 'rows' => [], 'avg_agregat' => 0, 'trend_label' => '-', 'trend_color' => '#64748b', 'bulan_aktif' => 0];
+$kr_print_signatories = ['kepsek_nama' => '', 'kepsek_nip' => '', 'pelapor_nama' => '', 'pelapor_nip' => ''];
+if ($kr_need(["beranda"])) {
+    require_once dirname(__DIR__, 3) . '/includes/sdm_guru_monthly_helper.php';
+    $kr_guru_monthly = sdm_get_monthly_guru_resume($conn, trim((string)($_GET['kr_ta_guru'] ?? '')));
+
+    // Ambil Kepala Sekolah aktif & identitas pelapor Kurikulum yang login untuk fitur Cetak Grafik Beranda
+    try {
+        $chkSrKr = @$conn->query("SHOW TABLES LIKE 'tb_setting_rapor'");
+        if ($chkSrKr && $chkSrKr->num_rows > 0) {
+            $resSrKr = @$conn->query("SELECT kepala_sekolah, nip_kepala FROM tb_setting_rapor LIMIT 1");
+            if ($resSrKr && ($rowSrKr = $resSrKr->fetch_assoc())) {
+                $kr_print_signatories['kepsek_nama'] = trim((string)($rowSrKr['kepala_sekolah'] ?? ''));
+                $kr_print_signatories['kepsek_nip']  = trim((string)($rowSrKr['nip_kepala'] ?? ''));
+            }
+        }
+    } catch (Throwable $e) {
+    }
+    $kr_print_signatories['pelapor_nama'] = trim((string)($_SESSION['nama_user'] ?? ($_SESSION['username'] ?? 'Wakasek Kurikulum')));
+    $idGuruKr = (int)($_SESSION['id_guru'] ?? 0);
+    if ($idGuruKr > 0 && ($stGK = @$conn->prepare("SELECT nama_guru, nip FROM guru WHERE id_guru = ? LIMIT 1"))) {
+        $stGK->bind_param('i', $idGuruKr);
+        if ($stGK->execute() && ($rgk = $stGK->get_result()->fetch_assoc())) {
+            if (!empty(trim((string)($rgk['nama_guru'] ?? '')))) {
+                $kr_print_signatories['pelapor_nama'] = trim((string)$rgk['nama_guru']);
+            }
+            $nipK = trim((string)($rgk['nip'] ?? ''));
+            if ($nipK !== '' && strpos($nipK, '@') === false) {
+                $kr_print_signatories['pelapor_nip'] = $nipK;
+            }
+        }
+        $stGK->close();
+    }
 }
 
 $daftar_kokurikuler = kokurikuler_get_list($conn, false);

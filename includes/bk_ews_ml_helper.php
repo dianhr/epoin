@@ -888,9 +888,388 @@ if (!function_exists('bk_ews_analyze')) {
             return ($b['poin_total'] + $b['alfa_total'] * 2) <=> ($a['poin_total'] + $a['alfa_total'] * 2);
         });
 
+        // Catat snapshot mingguan otomatis untuk analisis sekolah (bukan filter 1 kelas)
+        if ($idKelasFilter === 0 && function_exists('bk_ews_record_weekly_snapshot')) {
+            bk_ews_record_weekly_snapshot($conn, $summary);
+        }
+
         return [
             'summary' => $summary,
             'items'   => $items,
         ];
+    }
+}
+
+if (!function_exists('bk_ews_ensure_weekly_table')) {
+    function bk_ews_ensure_weekly_table(mysqli $conn): bool
+    {
+        $sql = "
+            CREATE TABLE IF NOT EXISTS ml_ews_weekly_snapshots (
+                id_snapshot INT AUTO_INCREMENT PRIMARY KEY,
+                week_key VARCHAR(12) NOT NULL UNIQUE,
+                week_start DATE NOT NULL,
+                week_end DATE NOT NULL,
+                risiko_tinggi INT NOT NULL DEFAULT 0,
+                risiko_sedang INT NOT NULL DEFAULT 0,
+                anomali_count INT NOT NULL DEFAULT 0,
+                total_dianalisis INT NOT NULL DEFAULT 0,
+                source VARCHAR(24) NOT NULL DEFAULT 'live',
+                updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX idx_week_start (week_start)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        ";
+        return (bool)@$conn->query($sql);
+    }
+}
+
+if (!function_exists('bk_ews_record_weekly_snapshot')) {
+    function bk_ews_record_weekly_snapshot(mysqli $conn, array $summary): void
+    {
+        if (!bk_ews_ensure_weekly_table($conn)) return;
+
+        $dt = new DateTimeImmutable('today');
+        $dow = (int)$dt->format('N'); // 1=Mon .. 7=Sun
+        $weekStart = $dt->modify('-' . ($dow - 1) . ' days');
+        $weekEnd   = $weekStart->modify('+6 days');
+        $weekKey   = $weekStart->format('o-\WW');
+        $wsStr     = $weekStart->format('Y-m-d');
+        $weStr     = $weekEnd->format('Y-m-d');
+
+        $rTinggi = (int)($summary['risiko_tinggi'] ?? 0);
+        $rSedang = (int)($summary['risiko_sedang'] ?? 0);
+        $anomali = (int)($summary['anomali_count'] ?? 0);
+        $total   = (int)($summary['total_dianalisis'] ?? 0);
+
+        $st = @$conn->prepare("
+            INSERT INTO ml_ews_weekly_snapshots
+                (week_key, week_start, week_end, risiko_tinggi, risiko_sedang, anomali_count, total_dianalisis, source, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'live', NOW())
+            ON DUPLICATE KEY UPDATE
+                week_start = VALUES(week_start),
+                week_end = VALUES(week_end),
+                risiko_tinggi = VALUES(risiko_tinggi),
+                risiko_sedang = VALUES(risiko_sedang),
+                anomali_count = VALUES(anomali_count),
+                total_dianalisis = VALUES(total_dianalisis),
+                source = 'live',
+                updated_at = NOW()
+        ");
+        if ($st) {
+            $st->bind_param('sssiiii', $weekKey, $wsStr, $weStr, $rTinggi, $rSedang, $anomali, $total);
+            @$st->execute();
+            $st->close();
+        }
+    }
+}
+
+if (!function_exists('bk_ews_compute_historical_week_summary')) {
+    /**
+     * Rekonstruksi cepat ringkasan EWS per tanggal historis ($asOfDate) untuk backfill grafik mingguan.
+     */
+    function bk_ews_compute_historical_week_summary(mysqli $conn, string $asOfDate, ?array $trainedModel): array
+    {
+        $asOfEsc = $conn->real_escape_string($asOfDate);
+        $hasAbsensi   = bk_ews_table_exists($conn, 'absensi');
+        $hasPoin      = bk_ews_table_exists($conn, 'poin');
+        $hasKonseling = bk_ews_table_exists($conn, 'konseling');
+        $poinDateCol  = $hasPoin ? bk_ews_detect_col($conn, 'poin', ['tanggal', 'tgl', 'created_at', 'waktu', 'tgl_poin']) : null;
+        $konsDateCol  = $hasKonseling ? bk_ews_detect_col($conn, 'konseling', ['tanggal', 'tgl', 'created_at']) : null;
+
+        $students = [];
+        if ($rs = @$conn->query("SELECT id_siswa FROM tb_siswa")) {
+            while ($r = $rs->fetch_assoc()) {
+                $sid = (int)$r['id_siswa'];
+                $students[$sid] = [
+                    'alfa_14d' => 0, 'alfa_prev30d' => 0, 'alfa_total' => 0,
+                    'izin_14d' => 0, 'sakit_14d' => 0, 'hadir_30d' => 0, 'total_30d' => 0,
+                    'max_alfa_streak' => 0, 'poin_total' => 0, 'poin_30d' => 0,
+                    'frek_poin_30d' => 0, 'kasus_aktif' => 0, 'konseling_60d' => 0, 'konseling_total' => 0,
+                ];
+            }
+        }
+        $totalSiswa = count($students);
+        if ($totalSiswa === 0) {
+            return ['risiko_tinggi' => 0, 'risiko_sedang' => 0, 'anomali_count' => 0, 'total_dianalisis' => 0];
+        }
+
+        if ($hasAbsensi) {
+            $sqlAbs = "
+                SELECT id_siswa,
+                       SUM(CASE WHEN LOWER(status) IN ('alfa','alpa') THEN 1 ELSE 0 END) AS alfa_total,
+                       SUM(CASE WHEN LOWER(status) IN ('alfa','alpa') AND tanggal > DATE_SUB('{$asOfEsc}', INTERVAL 14 DAY) THEN 1 ELSE 0 END) AS alfa_14d,
+                       SUM(CASE WHEN LOWER(status) IN ('alfa','alpa') AND tanggal <= DATE_SUB('{$asOfEsc}', INTERVAL 14 DAY) AND tanggal > DATE_SUB('{$asOfEsc}', INTERVAL 44 DAY) THEN 1 ELSE 0 END) AS alfa_prev30d,
+                       SUM(CASE WHEN LOWER(status) = 'izin' AND tanggal > DATE_SUB('{$asOfEsc}', INTERVAL 14 DAY) THEN 1 ELSE 0 END) AS izin_14d,
+                       SUM(CASE WHEN LOWER(status) = 'sakit' AND tanggal > DATE_SUB('{$asOfEsc}', INTERVAL 14 DAY) THEN 1 ELSE 0 END) AS sakit_14d,
+                       SUM(CASE WHEN LOWER(status) = 'hadir' AND tanggal > DATE_SUB('{$asOfEsc}', INTERVAL 30 DAY) THEN 1 ELSE 0 END) AS hadir_30d,
+                       SUM(CASE WHEN tanggal > DATE_SUB('{$asOfEsc}', INTERVAL 30 DAY) THEN 1 ELSE 0 END) AS total_30d
+                FROM absensi
+                WHERE tanggal <= '{$asOfEsc}'
+                GROUP BY id_siswa
+            ";
+            if ($ra = @$conn->query($sqlAbs)) {
+                while ($row = $ra->fetch_assoc()) {
+                    $sid = (int)$row['id_siswa'];
+                    if (!isset($students[$sid])) continue;
+                    $students[$sid]['alfa_total']   = (int)$row['alfa_total'];
+                    $students[$sid]['alfa_14d']     = (int)$row['alfa_14d'];
+                    $students[$sid]['alfa_prev30d'] = (int)$row['alfa_prev30d'];
+                    $students[$sid]['izin_14d']     = (int)$row['izin_14d'];
+                    $students[$sid]['sakit_14d']    = (int)$row['sakit_14d'];
+                    $students[$sid]['hadir_30d']    = (int)$row['hadir_30d'];
+                    $students[$sid]['total_30d']    = (int)$row['total_30d'];
+                }
+            }
+
+            $sqlStreak = "
+                SELECT id_siswa, LOWER(status) AS st
+                FROM absensi
+                WHERE tanggal <= '{$asOfEsc}' AND tanggal > DATE_SUB('{$asOfEsc}', INTERVAL 30 DAY)
+                ORDER BY id_siswa ASC, tanggal ASC
+            ";
+            if ($rst = @$conn->query($sqlStreak)) {
+                $curSid = -1; $curStreak = 0; $maxStreak = 0;
+                while ($row = $rst->fetch_assoc()) {
+                    $sid = (int)$row['id_siswa'];
+                    if (!isset($students[$sid])) continue;
+                    if ($sid !== $curSid) {
+                        if ($curSid > 0 && isset($students[$curSid])) $students[$curSid]['max_alfa_streak'] = $maxStreak;
+                        $curSid = $sid; $curStreak = 0; $maxStreak = 0;
+                    }
+                    if ($row['st'] === 'alfa' || $row['st'] === 'alpa') {
+                        $curStreak++;
+                        if ($curStreak > $maxStreak) $maxStreak = $curStreak;
+                    } else {
+                        $curStreak = 0;
+                    }
+                }
+                if ($curSid > 0 && isset($students[$curSid])) $students[$curSid]['max_alfa_streak'] = $maxStreak;
+            }
+        }
+
+        if ($hasPoin) {
+            if ($poinDateCol !== null) {
+                $sqlPoin = "
+                    SELECT id_siswa,
+                           COALESCE(SUM(poin), 0) AS poin_total,
+                           COALESCE(SUM(CASE WHEN `{$poinDateCol}` > DATE_SUB('{$asOfEsc}', INTERVAL 30 DAY) THEN poin ELSE 0 END), 0) AS poin_30d
+                    FROM poin
+                    WHERE `{$poinDateCol}` <= '{$asOfEsc}'
+                    GROUP BY id_siswa
+                ";
+            } else {
+                $sqlPoin = "SELECT id_siswa, COALESCE(SUM(poin), 0) AS poin_total, 0 AS poin_30d FROM poin GROUP BY id_siswa";
+            }
+            if ($rp = @$conn->query($sqlPoin)) {
+                while ($row = $rp->fetch_assoc()) {
+                    $sid = (int)$row['id_siswa'];
+                    if (!isset($students[$sid])) continue;
+                    $students[$sid]['poin_total'] = (int)$row['poin_total'];
+                    $students[$sid]['poin_30d']   = (int)$row['poin_30d'];
+                }
+            }
+        }
+
+        if ($hasKonseling) {
+            $whereK = $konsDateCol ? "WHERE `{$konsDateCol}` <= '{$asOfEsc}'" : '';
+            $sel60  = $konsDateCol
+                ? "SUM(CASE WHEN `{$konsDateCol}` > DATE_SUB('{$asOfEsc}', INTERVAL 60 DAY) THEN 1 ELSE 0 END) AS kons60"
+                : "COUNT(*) AS kons60";
+            $sqlK = "
+                SELECT id_siswa,
+                       SUM(CASE WHEN LOWER(COALESCE(status,'')) NOT IN ('selesai','closed','tuntas') THEN 1 ELSE 0 END) AS kasus_aktif,
+                       {$sel60}
+                FROM konseling
+                {$whereK}
+                GROUP BY id_siswa
+            ";
+            if ($rk = @$conn->query($sqlK)) {
+                while ($row = $rk->fetch_assoc()) {
+                    $sid = (int)$row['id_siswa'];
+                    if (!isset($students[$sid])) continue;
+                    $students[$sid]['kasus_aktif']   = (int)$row['kasus_aktif'];
+                    $students[$sid]['konseling_60d'] = (int)$row['kons60'];
+                }
+            }
+        }
+
+        $alfaStats = bk_ews_mean_std(array_column($students, 'alfa_total'));
+        $poinStats = bk_ews_mean_std(array_column($students, 'poin_total'));
+
+        $rTinggi = 0; $rSedang = 0; $anomali = 0;
+        foreach ($students as $st) {
+            $alfaTotal = $st['alfa_total'];
+            $poinTotal = $st['poin_total'];
+            $zAlfa = ($alfaStats['std'] > 0.0001) ? (($alfaTotal - $alfaStats['mean']) / $alfaStats['std']) : 0.0;
+            $zPoin = ($poinStats['std'] > 0.0001) ? (($poinTotal - $poinStats['mean']) / $poinStats['std']) : 0.0;
+            $maxZ  = max($zAlfa, $zPoin);
+            $isAnomaly = ($maxZ >= 1.5 && ($alfaTotal >= 2 || $poinTotal >= 15));
+
+            if ($trainedModel !== null && count($trainedModel['weights']) === 7) {
+                $xRaw = bk_ews_feature_vector($st);
+                $zLin = (float)$trainedModel['bias'];
+                for ($j = 0; $j < 7; $j++) {
+                    $m = (float)($trainedModel['scaler']['means'][$j] ?? 0.0);
+                    $sd = (float)($trainedModel['scaler']['stds'][$j] ?? 1.0);
+                    $xs = ($sd > 1e-6) ? (($xRaw[$j] - $m) / $sd) : 0.0;
+                    $zLin += ((float)$trainedModel['weights'][$j]) * $xs;
+                }
+                $prob = bk_ews_sigmoid($zLin);
+            } else {
+                $alfaRate14 = $st['alfa_14d'] / 14.0;
+                $alfaRatePrev = $st['alfa_prev30d'] / 30.0;
+                $trendSlope = max(0.0, ($alfaRate14 - $alfaRatePrev) * 14.0);
+                $nonHadirPct = ($st['total_30d'] > 0) ? (1.0 - ($st['hadir_30d'] / $st['total_30d'])) : 0.0;
+                $zLin = -2.85
+                    + 0.72 * min(6, $st['alfa_14d'])
+                    + 0.55 * min(5, $st['max_alfa_streak'])
+                    + 0.50 * min(4.0, $trendSlope)
+                    + 0.14 * min(15, $alfaTotal)
+                    + 1.35 * $nonHadirPct
+                    + 0.045 * min(120, $poinTotal)
+                    + 0.035 * min(60, $st['poin_30d'])
+                    + 0.55 * min(3, $st['kasus_aktif'])
+                    + 0.35 * max(0.0, min(4.0, $maxZ - 1.0));
+                $prob = bk_ews_sigmoid($zLin);
+            }
+
+            if ($alfaTotal === 0 && $poinTotal === 0 && $st['kasus_aktif'] === 0 && $st['konseling_60d'] === 0) {
+                $prob = min($prob, 0.04);
+            }
+            $riskScore = (int)round($prob * 100);
+            if ($isAnomaly) $anomali++;
+            if ($riskScore >= 70) $rTinggi++;
+            elseif ($riskScore >= 40) $rSedang++;
+        }
+
+        return [
+            'risiko_tinggi'    => $rTinggi,
+            'risiko_sedang'    => $rSedang,
+            'anomali_count'    => $anomali,
+            'total_dianalisis' => $totalSiswa,
+        ];
+    }
+}
+
+if (!function_exists('bk_ews_get_weekly_history')) {
+    /**
+     * Mengambil tren mingguan EWS selama $weeks minggu terakhir (default 8 minggu).
+     * Otomatis melakukan backfill sekali untuk minggu lampau yang belum tersimpan.
+     */
+    function bk_ews_get_weekly_history(mysqli $conn, int $weeks = 8): array
+    {
+        $weeks = max(4, min(16, $weeks));
+        if (!bk_ews_ensure_weekly_table($conn)) {
+            return [];
+        }
+
+        $dt = new DateTimeImmutable('today');
+        $dow = (int)$dt->format('N');
+        $curWeekStart = $dt->modify('-' . ($dow - 1) . ' days');
+
+        $expectedWeeks = [];
+        for ($i = $weeks - 1; $i >= 0; $i--) {
+            $ws = $curWeekStart->modify('-' . ($i * 7) . ' days');
+            $we = $ws->modify('+6 days');
+            $wk = $ws->format('o-\WW');
+            $expectedWeeks[$wk] = [
+                'week_key'   => $wk,
+                'week_start' => $ws->format('Y-m-d'),
+                'week_end'   => $we->format('Y-m-d'),
+                'is_current' => ($i === 0),
+            ];
+        }
+
+        $existing = [];
+        $keys = array_keys($expectedWeeks);
+        $inList = "'" . implode("','", array_map([$conn, 'real_escape_string'], $keys)) . "'";
+        if ($res = @$conn->query("SELECT week_key, week_start, week_end, risiko_tinggi, risiko_sedang, anomali_count, total_dianalisis, source FROM ml_ews_weekly_snapshots WHERE week_key IN ({$inList})")) {
+            while ($r = $res->fetch_assoc()) {
+                $existing[$r['week_key']] = $r;
+            }
+        }
+
+        // Backfill minggu lampau yang belum ada di tabel snapshot
+        $trainedModel = null;
+        $modelLoaded = false;
+        foreach ($expectedWeeks as $wk => $meta) {
+            if (isset($existing[$wk]) || $meta['is_current']) {
+                continue;
+            }
+            if (!$modelLoaded) {
+                $trainedModel = bk_ews_get_active_model($conn);
+                $modelLoaded = true;
+            }
+            $hist = bk_ews_compute_historical_week_summary($conn, $meta['week_end'], $trainedModel);
+            $st = @$conn->prepare("
+                INSERT IGNORE INTO ml_ews_weekly_snapshots
+                    (week_key, week_start, week_end, risiko_tinggi, risiko_sedang, anomali_count, total_dianalisis, source, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'backfill', NOW())
+            ");
+            if ($st) {
+                $st->bind_param(
+                    'sssiiii',
+                    $wk,
+                    $meta['week_start'],
+                    $meta['week_end'],
+                    $hist['risiko_tinggi'],
+                    $hist['risiko_sedang'],
+                    $hist['anomali_count'],
+                    $hist['total_dianalisis']
+                );
+                @$st->execute();
+                $st->close();
+            }
+            $existing[$wk] = [
+                'week_key'         => $wk,
+                'week_start'       => $meta['week_start'],
+                'week_end'         => $meta['week_end'],
+                'risiko_tinggi'    => $hist['risiko_tinggi'],
+                'risiko_sedang'    => $hist['risiko_sedang'],
+                'anomali_count'    => $hist['anomali_count'],
+                'total_dianalisis' => $hist['total_dianalisis'],
+                'source'           => 'backfill',
+            ];
+        }
+
+        $bulanShort = [
+            1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun',
+            7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+        ];
+
+        $out = [];
+        $prev = null;
+        foreach ($expectedWeeks as $wk => $meta) {
+            $row = $existing[$wk] ?? [
+                'risiko_tinggi' => 0, 'risiko_sedang' => 0, 'anomali_count' => 0, 'total_dianalisis' => 0, 'source' => 'live',
+            ];
+            $tsS = strtotime($meta['week_start']);
+            $tsE = strtotime($meta['week_end']);
+            $bS = $bulanShort[(int)date('n', $tsS)] ?? date('M', $tsS);
+            $bE = $bulanShort[(int)date('n', $tsE)] ?? date('M', $tsE);
+            $rangeLbl = ($bS === $bE)
+                ? (date('j', $tsS) . '-' . date('j', $tsE) . ' ' . $bE)
+                : (date('j', $tsS) . ' ' . $bS . '-' . date('j', $tsE) . ' ' . $bE);
+            $wNum = substr($wk, -2);
+
+            $cur = [
+                'week_key'         => $wk,
+                'label'            => 'M' . $wNum . ' (' . $rangeLbl . ')',
+                'short_label'      => $rangeLbl,
+                'week_start'       => $meta['week_start'],
+                'week_end'         => $meta['week_end'],
+                'is_current'       => $meta['is_current'],
+                'risiko_tinggi'    => (int)$row['risiko_tinggi'],
+                'risiko_sedang'    => (int)$row['risiko_sedang'],
+                'anomali_count'    => (int)$row['anomali_count'],
+                'total_dianalisis' => (int)$row['total_dianalisis'],
+                'delta_tinggi'     => $prev !== null ? ((int)$row['risiko_tinggi'] - $prev['risiko_tinggi']) : null,
+                'delta_sedang'     => $prev !== null ? ((int)$row['risiko_sedang'] - $prev['risiko_sedang']) : null,
+                'delta_anomali'    => $prev !== null ? ((int)$row['anomali_count'] - $prev['anomali_count']) : null,
+            ];
+            $out[] = $cur;
+            $prev = $cur;
+        }
+
+        return $out;
     }
 }

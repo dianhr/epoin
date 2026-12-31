@@ -28,10 +28,26 @@ $is_trained = (($ews_model['mode'] ?? '') === 'trained');
                     <span class="badge <?= $is_trained ? 'bg-success text-white' : 'bg-warning-subtle text-warning-emphasis border' ?> rounded-pill px-3 py-2 small">
                         <i class="bi <?= $is_trained ? 'bi-patch-check-fill' : 'bi-sliders' ?> me-1"></i><?= htmlspecialchars((string)($ews_model['label'] ?? 'Mode Baseline')) ?>
                     </span>
+                    <button type="button" class="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3" onclick="trainKrEwsModel(this)" title="Latih bobot Logistic Regression dari data historis sekolah">
+                        <i class="bi bi-lightning-charge-fill me-1"></i>Latih Ulang Model
+                    </button>
                     <button type="button" class="btn btn-sm btn-success rounded-pill px-3" onclick="if(typeof window.loadKrTab==='function') window.loadKrTab('ews', true); else window.location.reload();">
                         <i class="bi bi-arrow-clockwise me-1"></i>Analisis Ulang
                     </button>
                 </div>
+            </div>
+
+            <!-- Info Status Model & Jadwal Auto-Retrain Mingguan -->
+            <?php $ews_met = $ews_model['metrics'] ?? []; ?>
+            <div class="d-flex flex-wrap align-items-center gap-3 small bg-white border rounded-3 px-3 py-2 mb-3 text-muted">
+                <?php if ($is_trained): ?>
+                    <span class="text-success fw-semibold"><i class="bi bi-patch-check-fill me-1"></i>Model Terlatih</span>
+                    <span>&bull; Akurasi: <strong class="text-dark"><?= number_format((float)($ews_met['accuracy'] ?? 0), 1) ?>%</strong> (F1: <?= number_format((float)($ews_met['f1_score'] ?? 0), 1) ?>%)</span>
+                    <span>&bull; Dilatih: <strong><?= htmlspecialchars((string)($ews_model['trained_at'] ?? '-')) ?></strong> (<?= htmlspecialchars((string)($ews_model['trained_by'] ?? '-')) ?>)</span>
+                <?php else: ?>
+                    <span><i class="bi bi-info-circle text-warning me-1"></i>Mode Baseline (klik <strong>Latih Ulang Model</strong> untuk melatih dari data historis sekolah).</span>
+                <?php endif; ?>
+                <span>&bull; <i class="bi bi-calendar-check text-primary me-1"></i>Auto-Retrain: <strong>Setiap Minggu</strong> (berikutnya: <?= htmlspecialchars((string)($ews_model['next_auto_train'] ?? 'Minggu')) ?>)</span>
             </div>
 
             <!-- 4 KPI EWS (sesuai key aktual bk_ews_analyze) -->
@@ -65,6 +81,83 @@ $is_trained = (($ews_model['mode'] ?? '') === 'trained');
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- GRAFIK RESUME MINGGUAN EWS (8 MINGGU TERAKHIR) -->
+    <?php
+    $ews_weekly = isset($ews_weekly_history) && is_array($ews_weekly_history) ? $ews_weekly_history : [];
+    $latestWeek = !empty($ews_weekly) ? $ews_weekly[count($ews_weekly) - 1] : null;
+    $fmtWow = static function ($d): string {
+        if ($d === null) return 'Minggu pertama';
+        if ($d > 0) return '+' . $d . ' vs minggu lalu';
+        if ($d < 0) return $d . ' vs minggu lalu';
+        return 'Tetap vs minggu lalu';
+    };
+    $wowCls = static function ($d): string {
+        if ($d === null || $d === 0) return 'bg-secondary-subtle text-secondary';
+        return $d > 0 ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success';
+    };
+    ?>
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="card-header bg-white py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h6 class="mb-0 fw-bold text-dark"><i class="bi bi-graph-up-arrow text-success me-1"></i>Grafik Resume Mingguan EWS (8 Minggu Terakhir)</h6>
+                <small class="text-muted">Perkembangan mingguan jumlah siswa <strong>Risiko Tinggi (&ge;70%)</strong>, <strong>Waspada (40&ndash;69%)</strong>, dan <strong>Anomali Statistik (Z &ge; +1.5&sigma;)</strong>.</small>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <?php if ($latestWeek): ?>
+                    <span class="badge rounded-pill <?= $wowCls($latestWeek['delta_tinggi']) ?>">
+                        Kritis: <?= htmlspecialchars($fmtWow($latestWeek['delta_tinggi'])) ?>
+                    </span>
+                    <span class="badge rounded-pill <?= $wowCls($latestWeek['delta_sedang']) ?>">
+                        Waspada: <?= htmlspecialchars($fmtWow($latestWeek['delta_sedang'])) ?>
+                    </span>
+                    <span class="badge rounded-pill <?= $wowCls($latestWeek['delta_anomali']) ?>">
+                        Anomali: <?= htmlspecialchars($fmtWow($latestWeek['delta_anomali'])) ?>
+                    </span>
+                <?php endif; ?>
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#krEwsWeeklyTableWrap" aria-expanded="false">
+                    <i class="bi bi-table me-1"></i>Rincian Tabel
+                </button>
+            </div>
+        </div>
+        <div class="card-body p-3 p-md-4">
+            <div style="position:relative; height:290px; width:100%;">
+                <canvas id="krEwsWeeklyChart"></canvas>
+            </div>
+            <div class="collapse mt-3" id="krEwsWeeklyTableWrap">
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered table-hover align-middle mb-0 text-center small">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="text-start">Minggu (Rentang Tanggal)</th>
+                                <th class="text-danger">Risiko Tinggi (&ge;70%)</th>
+                                <th class="text-warning-emphasis">Waspada (40&ndash;69%)</th>
+                                <th class="text-primary">Anomali Statistik</th>
+                                <th>Total Dianalisis</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($ews_weekly as $wk): ?>
+                            <tr class="<?= !empty($wk['is_current']) ? 'table-success fw-semibold' : '' ?>">
+                                <td class="text-start">
+                                    <?= htmlspecialchars((string)$wk['label']) ?>
+                                    <?php if (!empty($wk['is_current'])): ?>
+                                        <span class="badge bg-success ms-1" style="font-size:0.65rem;">Minggu Ini</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="text-danger fw-bold"><?= number_format((int)$wk['risiko_tinggi']) ?></td>
+                                <td class="text-warning-emphasis fw-bold"><?= number_format((int)$wk['risiko_sedang']) ?></td>
+                                <td class="text-primary fw-bold"><?= number_format((int)$wk['anomali_count']) ?></td>
+                                <td><?= number_format((int)$wk['total_dianalisis']) ?></td>
+                            </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <script type="application/json" id="krEwsWeeklyPayload"><?= json_encode($ews_weekly, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
         </div>
     </div>
 

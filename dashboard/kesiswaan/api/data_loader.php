@@ -331,10 +331,12 @@ if ($ks_need(['ekstra'])) {
 // =================================================================
 $daftar_kelas_ews = [];
 $ews_result = ['summary' => [], 'items' => []];
+$ews_weekly_history = [];
 if ($ks_need(['ews'])) {
     require_once dirname(__DIR__, 3) . '/includes/bk_ews_ml_helper.php';
     if ($rke = @$conn->query("SELECT id_kelas, nama_kelas FROM tb_kelas ORDER BY nama_kelas ASC")) {
         while ($r = $rke->fetch_assoc()) $daftar_kelas_ews[] = $r;
     }
     $ews_result = bk_ews_analyze($conn);
+    $ews_weekly_history = bk_ews_get_weekly_history($conn, 8);
 }

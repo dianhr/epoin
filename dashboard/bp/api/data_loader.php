@@ -202,6 +202,7 @@ if ($agenda_query_check && $agenda_query_check->num_rows > 0) {
 
 $daftar_kelas_ews = [];
 $ews_result = ['summary' => [], 'items' => []];
+$ews_weekly_history = [];
 if ($bk_need(["ews"])) {
     require_once dirname(__DIR__, 3) . '/includes/bk_ews_ml_helper.php';
     $res_kl_ews = @$conn->query("SELECT id_kelas, nama_kelas FROM tb_kelas ORDER BY nama_kelas ASC");
@@ -211,6 +212,16 @@ if ($bk_need(["ews"])) {
         }
     }
     $ews_result = bk_ews_analyze($conn);
+    $ews_weekly_history = bk_ews_get_weekly_history($conn, 8);
+} elseif ($bk_need(["ringkasan"])) {
+    require_once dirname(__DIR__, 3) . '/includes/bk_ews_ml_helper.php';
+    $ews_weekly_history = bk_ews_get_weekly_history($conn, 8);
+    // Jika snapshot minggu berjalan belum tercatat, jalankan analisis sekali agar data minggu ini terisi
+    $lastWk = !empty($ews_weekly_history) ? $ews_weekly_history[count($ews_weekly_history) - 1] : null;
+    if (!$lastWk || (int)($lastWk['total_dianalisis'] ?? 0) === 0) {
+        bk_ews_analyze($conn);
+        $ews_weekly_history = bk_ews_get_weekly_history($conn, 8);
+    }
 }
 
 $daftar_kelas = [];

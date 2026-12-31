@@ -195,6 +195,9 @@ $ewsJsVer = @filemtime(__DIR__ . '/../assets/js/walas-ews.js') ?: time();
                         <span class="badge bg-white text-dark border rounded-pill px-3 py-2 small" id="walasEwsUpdated">
                             <i class="bi bi-clock-history text-success me-1"></i>Memuat...
                         </span>
+                        <button type="button" class="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3" onclick="trainWalasEwsModel(this)" title="Latih bobot Logistic Regression dari data historis sekolah">
+                            <i class="bi bi-lightning-charge-fill me-1"></i>Latih Ulang Model
+                        </button>
                         <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold" onclick="loadWalasEws()">
                             <i class="bi bi-arrow-clockwise me-1"></i>Analisis Ulang ML
                         </button>

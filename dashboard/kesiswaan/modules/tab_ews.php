@@ -130,6 +130,83 @@ $ews_met   = $ews_model['metrics'] ?? [];
         </div>
     </div>
 
+    <!-- GRAFIK RESUME MINGGUAN EWS (RISIKO TINGGI, WASPADA, ANOMALI STATISTIK) -->
+    <?php
+    $ews_weekly = isset($ews_weekly_history) && is_array($ews_weekly_history) ? $ews_weekly_history : [];
+    $latestWeek = !empty($ews_weekly) ? $ews_weekly[count($ews_weekly) - 1] : null;
+    $fmtWow = static function ($d): string {
+        if ($d === null) return 'Minggu pertama';
+        if ($d > 0) return '+' . $d . ' vs minggu lalu';
+        if ($d < 0) return $d . ' vs minggu lalu';
+        return 'Tetap vs minggu lalu';
+    };
+    $wowCls = static function ($d): string {
+        if ($d === null || $d === 0) return 'bg-secondary-subtle text-secondary';
+        return $d > 0 ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success';
+    };
+    ?>
+    <div class="ks-panel">
+        <div class="ks-panel-head">
+            <div>
+                <h5 class="mb-0"><i class="bi bi-graph-up-arrow text-success me-1"></i>Grafik Resume Mingguan EWS (8 Minggu Terakhir)</h5>
+                <small class="text-muted">Perkembangan mingguan jumlah siswa <strong>Risiko Tinggi (&ge;70%)</strong>, <strong>Waspada (40&ndash;69%)</strong>, dan <strong>Anomali Statistik (Z &ge; +1.5&sigma;)</strong>.</small>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <?php if ($latestWeek): ?>
+                    <span class="badge rounded-pill <?= $wowCls($latestWeek['delta_tinggi']) ?>" title="Perubahan Risiko Tinggi dibanding minggu lalu">
+                        Kritis: <?= htmlspecialchars($fmtWow($latestWeek['delta_tinggi'])) ?>
+                    </span>
+                    <span class="badge rounded-pill <?= $wowCls($latestWeek['delta_sedang']) ?>" title="Perubahan Waspada dibanding minggu lalu">
+                        Waspada: <?= htmlspecialchars($fmtWow($latestWeek['delta_sedang'])) ?>
+                    </span>
+                    <span class="badge rounded-pill <?= $wowCls($latestWeek['delta_anomali']) ?>" title="Perubahan Anomali Statistik dibanding minggu lalu">
+                        Anomali: <?= htmlspecialchars($fmtWow($latestWeek['delta_anomali'])) ?>
+                    </span>
+                <?php endif; ?>
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#ksEwsWeeklyTableWrap" aria-expanded="false">
+                    <i class="bi bi-table me-1"></i>Rincian Tabel
+                </button>
+            </div>
+        </div>
+        <div class="p-3 p-md-4">
+            <div style="position:relative; height:290px; width:100%;">
+                <canvas id="ksEwsWeeklyChart"></canvas>
+            </div>
+            <div class="collapse mt-3" id="ksEwsWeeklyTableWrap">
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered table-hover align-middle mb-0 text-center small">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="text-start">Minggu (Rentang Tanggal)</th>
+                                <th class="text-danger">Risiko Tinggi (&ge;70%)</th>
+                                <th class="text-warning-emphasis">Waspada (40&ndash;69%)</th>
+                                <th class="text-primary">Anomali Statistik</th>
+                                <th>Total Dianalisis</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($ews_weekly as $wk): ?>
+                            <tr class="<?= !empty($wk['is_current']) ? 'table-success fw-semibold' : '' ?>">
+                                <td class="text-start">
+                                    <?= htmlspecialchars((string)$wk['label']) ?>
+                                    <?php if (!empty($wk['is_current'])): ?>
+                                        <span class="badge bg-success ms-1" style="font-size:0.65rem;">Minggu Ini</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="text-danger fw-bold"><?= number_format((int)$wk['risiko_tinggi']) ?></td>
+                                <td class="text-warning-emphasis fw-bold"><?= number_format((int)$wk['risiko_sedang']) ?></td>
+                                <td class="text-primary fw-bold"><?= number_format((int)$wk['anomali_count']) ?></td>
+                                <td><?= number_format((int)$wk['total_dianalisis']) ?></td>
+                            </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <script type="application/json" id="ksEwsWeeklyPayload"><?= json_encode($ews_weekly, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
+        </div>
+    </div>
+
     <!-- FILTER & TABEL HASIL DETEKSI DINI ML -->
     <div class="ks-panel">
         <div class="ks-panel-head">

@@ -2,9 +2,9 @@
  * SPA Modular Controller & Sidebar Dinamis — Dashboard Wakasek Kesiswaan
  */
 const KS_TAB_TITLES = {
+    ews: 'Beranda — Deteksi Dini Presensi (EWS)',
     guru: 'Kehadiran Mengajar Guru',
     siswa: 'Kehadiran Siswa',
-    ews: 'Deteksi Presensi Siswa',
     osis: 'Kelola Pengurus OSIS',
     mpk: 'Kelola Pengurus MPK',
     satgas: 'Kelola Satgas Kedisiplinan',
@@ -14,7 +14,7 @@ const KS_TAB_TITLES = {
     saran: 'Kotak Saran Siswa',
 };
 
-let ksCurrentTab = (window.KS_INITIAL_TAB || 'guru');
+let ksCurrentTab = (window.KS_INITIAL_TAB || 'ews');
 let ksActiveAbort = null;
 const ksLoadedCache = {};
 
@@ -54,7 +54,8 @@ function updateKsSidebarActive(tabName) {
 }
 
 function activateKsTab(tabName, extraParams, forceRefresh) {
-    if (!tabName || !KS_TAB_TITLES[tabName]) tabName = 'guru';
+    if (tabName === 'beranda') tabName = 'ews';
+    if (!tabName || !KS_TAB_TITLES[tabName]) tabName = 'ews';
     ksCurrentTab = tabName;
     updateKsSidebarActive(tabName);
     toggleKsSidebar(false);
@@ -198,6 +199,7 @@ function bindKsModuleEvents(tabName) {
     }
 
     if (tabName === 'ews') {
+        renderKsEwsWeeklyChart();
         ['ksEwsFilterLevel', 'ksEwsFilterFokus', 'ksEwsFilterKelas', 'ksEwsPerPage'].forEach(id => {
             const el = document.getElementById(id);
             if (el && !el.dataset.ksBound) {
@@ -410,6 +412,103 @@ function filterKsEws(page) {
             btnsEl.innerHTML = html;
         }
     }
+}
+
+let ksEwsWeeklyChartInst = null;
+
+function renderKsEwsWeeklyChart() {
+    const canvas = document.getElementById('ksEwsWeeklyChart');
+    const payloadEl = document.getElementById('ksEwsWeeklyPayload');
+    if (!canvas || !payloadEl || typeof Chart === 'undefined') return;
+
+    let rows = [];
+    try { rows = JSON.parse(payloadEl.textContent || '[]'); } catch (e) { return; }
+    if (!Array.isArray(rows) || rows.length === 0) return;
+
+    if (ksEwsWeeklyChartInst) {
+        try { ksEwsWeeklyChartInst.destroy(); } catch (e) {}
+        ksEwsWeeklyChartInst = null;
+    }
+
+    const labels = rows.map(r => r.label || r.short_label || r.week_key);
+    const dataTinggi = rows.map(r => Number(r.risiko_tinggi || 0));
+    const dataSedang = rows.map(r => Number(r.risiko_sedang || 0));
+    const dataAnomali = rows.map(r => Number(r.anomali_count || 0));
+
+    ksEwsWeeklyChartInst = new Chart(canvas, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'Risiko Tinggi (Kritis ≥70%)',
+                    data: dataTinggi,
+                    borderColor: '#dc2626',
+                    backgroundColor: 'rgba(220, 38, 38, 0.12)',
+                    borderWidth: 3,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: '#dc2626',
+                    tension: 0.28,
+                    fill: true,
+                },
+                {
+                    label: 'Waspada (EWS 40%–69%)',
+                    data: dataSedang,
+                    borderColor: '#d97706',
+                    backgroundColor: 'rgba(217, 119, 6, 0.10)',
+                    borderWidth: 2.5,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: '#d97706',
+                    tension: 0.28,
+                    fill: true,
+                },
+                {
+                    label: 'Anomali Statistik (Z ≥ +1.5σ)',
+                    data: dataAnomali,
+                    borderColor: '#2563eb',
+                    backgroundColor: 'rgba(37, 99, 235, 0.08)',
+                    borderWidth: 2.5,
+                    borderDash: [6, 4],
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: '#2563eb',
+                    tension: 0.28,
+                    fill: false,
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { boxWidth: 14, padding: 14, font: { size: 12, weight: '600' } }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function (ctx) {
+                            return ' ' + ctx.dataset.label + ': ' + Number(ctx.parsed.y || 0).toLocaleString('id-ID') + ' siswa';
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: { precision: 0 },
+                    title: { display: true, text: 'Jumlah Siswa', font: { size: 11, weight: 'bold' } }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { size: 11 } }
+                }
+            }
+        }
+    });
 }
 
 document.addEventListener('DOMContentLoaded', function () {

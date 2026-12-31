@@ -38,10 +38,13 @@ $tgl_guru = isset($_GET['tgl_guru']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GE
 $tgl_siswa = isset($_GET['tgl_siswa']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['tgl_siswa']) ? $_GET['tgl_siswa'] : $today;
 $filter_kelas_siswa = isset($_GET['kelas_siswa']) ? (int)$_GET['kelas_siswa'] : 0;
 
-$active_tab = isset($_GET['tab']) ? trim((string)$_GET['tab']) : 'guru';
-$allowed_tabs = ['guru', 'siswa', 'osis', 'mpk', 'satgas', 'kegiatan', 'pelanggaran', 'ekstra', 'ews', 'saran'];
+$active_tab = isset($_GET['tab']) ? trim((string)$_GET['tab']) : 'ews';
+if ($active_tab === 'beranda') {
+    $active_tab = 'ews';
+}
+$allowed_tabs = ['ews', 'guru', 'siswa', 'osis', 'mpk', 'satgas', 'kegiatan', 'pelanggaran', 'ekstra', 'saran'];
 if (!in_array($active_tab, $allowed_tabs, true)) {
-    $active_tab = 'guru';
+    $active_tab = 'ews';
 }
 $selected_ekstra_id = isset($_GET['id_ekstra']) ? (int)$_GET['id_ekstra'] : 0;
 
@@ -428,9 +431,9 @@ $ks_load_tabs = ['shell', $active_tab];
 require __DIR__ . '/api/data_loader.php';
 
 $tab_titles = [
+    'ews'         => 'Beranda — Deteksi Dini Presensi (EWS)',
     'guru'        => 'Kehadiran Mengajar Guru',
     'siswa'       => 'Kehadiran Siswa',
-    'ews'         => 'Deteksi Presensi Siswa',
     'osis'        => 'Kelola Pengurus OSIS',
     'mpk'         => 'Kelola Pengurus MPK',
     'satgas'      => 'Kelola Satgas Kedisiplinan',
@@ -481,26 +484,20 @@ $ksJsVer  = @filemtime(__DIR__ . '/../../assets/js/ks-dashboard.js') ?: time();
         </div>
 
         <nav class="ks-sb-body" aria-label="Navigasi Modul Kesiswaan">
+            <div class="ks-sb-section">Menu Utama</div>
+            <button type="button" class="ks-sb-link <?= $active_tab === 'ews' ? 'active' : '' ?>" data-ks-tab="ews" onclick="activateKsTab('ews')" title="Beranda (Deteksi Presensi EWS)">
+                <i class="bi bi-house-door-fill text-warning"></i><span>Beranda</span>
+                <span class="ks-sb-badge">EWS</span>
+            </button>
+
             <div class="ks-sb-section">Monitoring &amp; Analitik</div>
             <button type="button" class="ks-sb-link <?= $active_tab === 'guru' ? 'active' : '' ?>" data-ks-tab="guru" onclick="activateKsTab('guru')" title="Kehadiran Guru">
                 <i class="bi bi-person-workspace"></i><span>Kehadiran Guru</span>
             </button>
-
-            <!-- Menu Analisis (Submenu: Deteksi Presensi EWS & Analisis TKA/ABM) -->
-            <button type="button" class="ks-sb-link justify-content-between" data-bs-toggle="collapse" data-bs-target="#ksAnalisisSub" aria-expanded="<?= $active_tab === 'ews' ? 'true' : 'false' ?>" aria-controls="ksAnalisisSub" title="Menu Analisis (ML)">
-                <span class="d-inline-flex align-items-center gap-2"><i class="bi bi-cpu-fill text-info"></i><span>Analisis</span></span>
-                <i class="bi bi-chevron-down small"></i>
-            </button>
-            <div class="collapse ps-3 <?= $active_tab === 'ews' ? 'show' : '' ?>" id="ksAnalisisSub">
-                <button type="button" class="ks-sb-link <?= $active_tab === 'ews' ? 'active' : '' ?>" data-ks-tab="ews" onclick="activateKsTab('ews')" title="Deteksi Presensi Siswa (EWS)">
-                    <i class="bi bi-activity text-warning"></i><span>Deteksi Presensi (EWS)</span>
-                    <span class="ks-sb-badge">EWS</span>
-                </button>
-                <a href="../tka_abm/analisis_ml.php" class="ks-sb-link" title="Analisis TKA &amp; ABM (ML)">
-                    <i class="bi bi-graph-up-arrow text-info"></i><span>Analisis TKA / ABM</span>
-                    <span class="ks-sb-badge">ML</span>
-                </a>
-            </div>
+            <a href="../tka_abm/analisis_ml.php" class="ks-sb-link" title="Analisis TKA &amp; ABM (ML)">
+                <i class="bi bi-graph-up-arrow text-info"></i><span>Analisis TKA / ABM</span>
+                <span class="ks-sb-badge">ML</span>
+            </a>
 
             <div class="ks-sb-section">Organisasi &amp; Disiplin</div>
             <button type="button" class="ks-sb-link <?= $active_tab === 'osis' ? 'active' : '' ?>" data-ks-tab="osis" onclick="activateKsTab('osis')" title="Kelola OSIS">
@@ -703,6 +700,7 @@ window.KS_INITIAL_TAB = <?= json_encode($active_tab) ?>;
 window.KS_TODAY = <?= json_encode($today) ?>;
 </script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="../../assets/js/ks-dashboard.js?v=<?= $ksJsVer ?>"></script>
 <script src="../../assets/js/kotak-saran-unit.js?v=<?= @filemtime(__DIR__ . '/../../assets/js/kotak-saran-unit.js') ?: time() ?>"></script>
 </body>

@@ -90,9 +90,15 @@ $stmtSiswa->close();
 
 // Jalankan EWS ML khusus kelas perwalian
 require_once __DIR__ . '/../includes/bk_ews_ml_helper.php';
+$ews_train_notice = null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'train_ews_model') {
+    $trainedBy = trim((string)($user['nama_user'] ?? ($_SESSION['username'] ?? 'Wali Kelas')));
+    $ews_train_notice = bk_ews_train_model($conn, $trainedBy);
+}
 $ews_walas = bk_ews_analyze($conn, ['id_kelas' => (int)$id_kelas]);
 $ews_sum   = $ews_walas['summary'] ?? [];
 $ews_items = $ews_walas['items'] ?? [];
+$ews_model = $ews_sum['model_info'] ?? [];
 
 // Proses simpan catatan walas
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['catatan'])) {
@@ -178,11 +184,27 @@ new Chart(document.getElementById('donutKehadiran'), { type: 'doughnut', data: d
     <div class="card-header bg-white border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div>
             <h5 class="mb-0 fw-bold text-danger">Deteksi Presensi &amp; Poin Siswa (EWS / ML) &mdash; <?= htmlspecialchars($nama_kelas) ?></h5>
-            <small class="text-muted">Metode: <strong>Hybrid Logistic Risk Scoring + Statistical Anomaly Detection (Z-Score &amp; Time-Series Trend)</strong></small>
+            <small class="text-muted">
+                Metode: <strong>Hybrid Logistic Risk Scoring + Statistical Anomaly Detection</strong>
+                &bull; Auto-Retrain: <strong>Setiap Minggu</strong> (<?= htmlspecialchars((string)($ews_model['next_auto_train'] ?? 'Minggu')) ?>)
+            </small>
         </div>
-        <span class="badge bg-danger-subtle text-danger rounded-pill px-3 py-2"><?= count($ews_items) ?> siswa masuk radar EWS</span>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <form method="POST" class="d-inline" onsubmit="return confirm('Latih ulang model Machine Learning EWS dari data historis sekolah sekarang?');">
+                <input type="hidden" name="action" value="train_ews_model">
+                <button type="submit" class="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3">
+                    Latih Ulang Model
+                </button>
+            </form>
+            <span class="badge bg-danger-subtle text-danger rounded-pill px-3 py-2"><?= count($ews_items) ?> siswa masuk radar EWS</span>
+        </div>
     </div>
     <div class="card-body">
+        <?php if ($ews_train_notice): ?>
+            <div class="alert alert-<?= ($ews_train_notice['status'] ?? '') === 'success' ? 'success' : 'warning' ?> py-2 small">
+                <?= htmlspecialchars((string)($ews_train_notice['message'] ?? 'Proses pelatihan selesai.')) ?>
+            </div>
+        <?php endif; ?>
         <div class="row g-2 mb-3 text-center">
             <div class="col-6 col-md-3"><div class="p-2 rounded bg-danger-subtle text-danger"><div class="small">Risiko Tinggi (&ge;70%)</div><div class="fs-5 fw-bold"><?= (int)($ews_sum['risiko_tinggi'] ?? 0) ?></div></div></div>
             <div class="col-6 col-md-3"><div class="p-2 rounded bg-warning-subtle text-warning-emphasis"><div class="small">Waspada (40&ndash;69%)</div><div class="fs-5 fw-bold"><?= (int)($ews_sum['risiko_sedang'] ?? 0) ?></div></div></div>

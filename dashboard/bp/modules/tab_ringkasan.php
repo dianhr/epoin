@@ -1,3 +1,83 @@
+            <!-- GRAFIK RESUME MINGGUAN EWS (8 MINGGU TERAKHIR) -->
+            <?php
+            $bk_ews_weekly = isset($ews_weekly_history) && is_array($ews_weekly_history) ? $ews_weekly_history : [];
+            $bkLatestWeek = !empty($bk_ews_weekly) ? $bk_ews_weekly[count($bk_ews_weekly) - 1] : null;
+            $bkFmtWow = static function ($d): string {
+                if ($d === null) return 'Minggu pertama';
+                if ($d > 0) return '+' . $d . ' vs minggu lalu';
+                if ($d < 0) return $d . ' vs minggu lalu';
+                return 'Tetap vs minggu lalu';
+            };
+            $bkWowCls = static function ($d): string {
+                if ($d === null || $d === 0) return 'bg-secondary-subtle text-secondary';
+                return $d > 0 ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success';
+            };
+            ?>
+            <div class="bk-panel mb-4">
+                <div class="bk-panel-head">
+                    <div>
+                        <h5 class="mb-0"><i class="bi bi-graph-up-arrow text-success me-1"></i>Grafik Resume Mingguan EWS (8 Minggu Terakhir)</h5>
+                        <small class="text-muted">Perkembangan mingguan jumlah siswa <strong>Risiko Tinggi (&ge;70%)</strong>, <strong>Waspada (40&ndash;69%)</strong>, dan <strong>Anomali Statistik (Z &ge; +1.5&sigma;)</strong>.</small>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <?php if ($bkLatestWeek): ?>
+                            <span class="badge rounded-pill <?= $bkWowCls($bkLatestWeek['delta_tinggi']) ?>">
+                                Kritis (<?= number_format((int)$bkLatestWeek['risiko_tinggi']) ?>): <?= htmlspecialchars($bkFmtWow($bkLatestWeek['delta_tinggi'])) ?>
+                            </span>
+                            <span class="badge rounded-pill <?= $bkWowCls($bkLatestWeek['delta_sedang']) ?>">
+                                Waspada (<?= number_format((int)$bkLatestWeek['risiko_sedang']) ?>): <?= htmlspecialchars($bkFmtWow($bkLatestWeek['delta_sedang'])) ?>
+                            </span>
+                            <span class="badge rounded-pill <?= $bkWowCls($bkLatestWeek['delta_anomali']) ?>">
+                                Anomali (<?= number_format((int)$bkLatestWeek['anomali_count']) ?>): <?= htmlspecialchars($bkFmtWow($bkLatestWeek['delta_anomali'])) ?>
+                            </span>
+                        <?php endif; ?>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#bkRingkasanEwsTableWrap" aria-expanded="false">
+                            <i class="bi bi-table me-1"></i>Rincian Tabel
+                        </button>
+                        <button type="button" class="btn btn-sm btn-success rounded-pill px-3" onclick="activateBkTab('tab-ews-btn')">
+                            <i class="bi bi-cpu-fill me-1"></i>Detail EWS
+                        </button>
+                    </div>
+                </div>
+                <div class="p-3 p-md-4">
+                    <div style="position:relative; height:290px; width:100%;">
+                        <canvas id="bkRingkasanEwsChart"></canvas>
+                    </div>
+                    <div class="collapse mt-3" id="bkRingkasanEwsTableWrap">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered table-hover align-middle mb-0 text-center small">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th class="text-start">Minggu (Rentang Tanggal)</th>
+                                        <th class="text-danger">Risiko Tinggi (&ge;70%)</th>
+                                        <th class="text-warning-emphasis">Waspada (40&ndash;69%)</th>
+                                        <th class="text-primary">Anomali Statistik</th>
+                                        <th>Total Dianalisis</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($bk_ews_weekly as $wk): ?>
+                                    <tr class="<?= !empty($wk['is_current']) ? 'table-success fw-semibold' : '' ?>">
+                                        <td class="text-start">
+                                            <?= htmlspecialchars((string)$wk['label']) ?>
+                                            <?php if (!empty($wk['is_current'])): ?>
+                                                <span class="badge bg-success ms-1" style="font-size:0.65rem;">Minggu Ini</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="text-danger fw-bold"><?= number_format((int)$wk['risiko_tinggi']) ?></td>
+                                        <td class="text-warning-emphasis fw-bold"><?= number_format((int)$wk['risiko_sedang']) ?></td>
+                                        <td class="text-primary fw-bold"><?= number_format((int)$wk['anomali_count']) ?></td>
+                                        <td><?= number_format((int)$wk['total_dianalisis']) ?></td>
+                                    </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <script type="application/json" id="bkRingkasanEwsPayload"><?= json_encode($bk_ews_weekly, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
+                </div>
+            </div>
+
             <div class="row g-4 mb-4">
                 <div class="col-lg-6">
                     <div class="bk-panel h-100">

@@ -24,8 +24,11 @@ if ($action === 'train_ews_model') {
 
 // SPA Modular Tab Loader (seluruh 9 modul kesiswaan)
 if ($action === 'load_tab' || $action === 'load_ews') {
-    $tab = ($action === 'load_ews') ? 'ews' : trim((string)($_GET['tab'] ?? 'guru'));
-    $allowedTabs = ['guru', 'siswa', 'osis', 'mpk', 'satgas', 'kegiatan', 'pelanggaran', 'ekstra', 'ews', 'saran'];
+    $tab = ($action === 'load_ews') ? 'ews' : trim((string)($_GET['tab'] ?? 'ews'));
+    if ($tab === 'beranda') {
+        $tab = 'ews';
+    }
+    $allowedTabs = ['ews', 'guru', 'siswa', 'osis', 'mpk', 'satgas', 'kegiatan', 'pelanggaran', 'ekstra', 'saran'];
     if (!in_array($tab, $allowedTabs, true)) {
         echo json_encode(['status' => 'error', 'message' => 'Modul tidak valid.']);
         exit;

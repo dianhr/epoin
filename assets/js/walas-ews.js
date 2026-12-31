@@ -284,6 +284,7 @@
                     const modelNote = isTrained
                         ? '<span>&bull;</span> <span class="text-success fw-semibold"><i class="bi bi-cpu-fill me-1"></i>Model Terlatih (Akurasi ' + Number(met.accuracy || 0).toFixed(1) + '%, dilatih ' + esc(mi.trained_at || '-') + ')</span>'
                         : '<span>&bull;</span> <span class="text-muted">Mode Baseline</span>';
+                    const autoNote = ' <span>&bull;</span> <span><i class="bi bi-calendar-check text-primary me-1"></i>Auto-Retrain: <strong>Setiap Minggu</strong> (' + esc(mi.next_auto_train || 'Minggu') + ')</span>';
                     baseEl.innerHTML =
                         '<span><i class="bi bi-bar-chart-steps text-success me-1"></i>Baseline Kelas:</span> ' +
                         '<span>Rata-rata Alfa: <strong>' + Number(s.mean_alfa || 0).toFixed(2) + '</strong> (&sigma; = ' + Number(s.std_alfa || 0).toFixed(2) + ')</span> ' +
@@ -291,7 +292,7 @@
                         '<span>Rata-rata Poin: <strong>' + Number(s.mean_poin || 0).toFixed(2) + '</strong> (&sigma; = ' + Number(s.std_poin || 0).toFixed(2) + ')</span> ' +
                         '<span>&bull;</span> ' +
                         '<span>Status Aman (&lt;20%): <strong class="text-success">' + Number(s.aman || 0).toLocaleString('id-ID') + ' siswa</strong></span> ' +
-                        modelNote;
+                        modelNote + autoNote;
                 }
 
                 renderTable(1);
@@ -299,6 +300,30 @@
             .catch(() => {
                 if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-4">Kesalahan jaringan saat mengambil analisis EWS.</td></tr>';
                 if (mobileWrap) mobileWrap.innerHTML = '<div class="text-center text-danger py-4 small">Kesalahan jaringan saat mengambil analisis EWS.</div>';
+            });
+    };
+
+    window.trainWalasEwsModel = function (btn) {
+        if (!confirm('Latih ulang model Machine Learning EWS dari data historis sekolah sekarang?')) return;
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Melatih Model...';
+        }
+        fetch('ajax_ews_walas.php?action=train_ews_model', { method: 'POST', credentials: 'same-origin' })
+            .then(r => r.json())
+            .then(res => {
+                alert((res && res.message) ? res.message : 'Proses pelatihan selesai.');
+                if (res && res.status === 'success') {
+                    window.loadWalasEws();
+                }
+            })
+            .catch(() => alert('Terjadi kesalahan jaringan saat melatih model EWS.'))
+            .finally(() => {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
             });
     };
 
