@@ -133,7 +133,7 @@
                     </button>
                 </div>
 
-                <!-- 4. Foto Bukti Kamera HP -->
+                <!-- 4. Foto Bukti Kamera HP (Smart Resize, Enhance, Deteksi Wajah & Cahaya) -->
                 <div class="sg-cam-box">
                     <div class="small fw-bold text-success mb-2">
                         <i class="bi bi-camera-fill me-1"></i>Foto Bukti
@@ -153,11 +153,55 @@
                             <i class="bi bi-arrow-repeat me-1"></i>Ulangi
                         </button>
                     </div>
-                    <video id="pCamVideo" autoplay playsinline muted class="d-none rounded-3 bg-dark mx-auto my-2" style="width:100%; max-width:340px;"></video>
+
+                    <!-- Indikator Live: Deteksi Cahaya, Ketajaman & Wajah -->
+                    <div id="pCamStatusBar" class="sg-cam-status d-none mb-2">
+                        <span id="pBadgeLight" class="badge rounded-pill text-bg-secondary"><i class="bi bi-brightness-high me-1"></i>Cahaya: Cek...</span>
+                        <span id="pBadgeSharp" class="badge rounded-pill text-bg-secondary"><i class="bi bi-stars me-1"></i>Fokus: Cek...</span>
+                        <span id="pBadgeFace" class="badge rounded-pill text-bg-secondary"><i class="bi bi-person-bounding-box me-1"></i>Wajah: Memuat...</span>
+                    </div>
+
+                    <!-- Viewport Kamera + Overlay Kotak Wajah -->
+                    <div id="pCamStage" class="sg-cam-stage d-none mx-auto my-2">
+                        <video id="pCamVideo" autoplay playsinline muted class="sg-cam-video"></video>
+                        <canvas id="pCamOverlay" class="sg-cam-overlay"></canvas>
+                        <div id="pCamGuide" class="sg-cam-guide">Arahkan kamera ke subjek pelanggaran</div>
+                    </div>
+
                     <canvas id="pCamCanvas" class="d-none"></canvas>
-                    <img id="pCamPreview" class="d-none rounded-3 border border-success mx-auto mt-2 shadow-sm" style="max-height:220px; max-width:100%; object-fit:cover;" alt="Preview Bukti">
+                    <img id="pCamPreview" class="d-none rounded-3 border border-success mx-auto mt-2 shadow-sm" style="max-height:260px; max-width:100%; object-fit:contain;" alt="Preview Bukti">
+
+                    <!-- Panel Enhance Foto (muncul setelah jepret) -->
+                    <div id="pEnhancePanel" class="sg-enhance-panel d-none mt-2 text-start">
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="pChkEnhance" checked onchange="sgApp.reprocessPhoto()">
+                                <label class="form-check-label small fw-bold text-success" for="pChkEnhance">
+                                    <i class="bi bi-magic me-1"></i>Auto-Enhance Foto
+                                </label>
+                            </div>
+                            <button type="button" class="btn btn-xs btn-outline-secondary rounded-pill px-2 py-0 small" onclick="sgApp.resetEnhance()" style="font-size:0.72rem;">
+                                Reset
+                            </button>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label mb-0 d-flex justify-content-between" style="font-size:0.72rem;">
+                                    <span>Kecerahan</span><span id="pValBright" class="fw-bold text-success">0</span>
+                                </label>
+                                <input type="range" class="form-range" id="pRangeBright" min="-20" max="30" step="2" value="0" oninput="sgApp.reprocessPhoto()">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label mb-0 d-flex justify-content-between" style="font-size:0.72rem;">
+                                    <span>Ketajaman</span><span id="pValSharp" class="fw-bold text-success">45%</span>
+                                </label>
+                                <input type="range" class="form-range" id="pRangeSharp" min="0" max="100" step="5" value="45" oninput="sgApp.reprocessPhoto()">
+                            </div>
+                        </div>
+                    </div>
+
                     <div id="pCamHint" class="text-muted mt-2" style="font-size:0.75rem;">
-                        Kamera langsung saja (tanpa galeri). Otomatis di-resize &amp; kompres kecil (&le; 100 KB).
+                        Kamera langsung saja (tanpa galeri). Auto-resize &le; 800 px, kompres hemat (&le; 90 KB) tetap tajam.
                     </div>
                 </div>
 

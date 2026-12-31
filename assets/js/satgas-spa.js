@@ -22,6 +22,22 @@
     let masterPoin = [];
     let pCamStream = null;
     let pCamFacing = 'environment';
+    let pCamTimer = null;
+    let pRawSnapCanvas = null;
+    let pFaceMode = 'none'; // 'native' | 'mediapipe' | 'none'
+    let pNativeFaceDet = null;
+    let pMpFaceDet = null;
+    let pFaceLoading = false;
+    let pFaceBusy = false;
+    let pLastFaces = [];
+    let pLastFaceAt = 0;
+    let pLightGood = false;
+    let pSharpGood = false;
+    let pLightHint = '';
+    const pProbeCanvas = document.createElement('canvas');
+    pProbeCanvas.width = 120;
+    pProbeCanvas.height = 90;
+    const pProbeCtx = pProbeCanvas.getContext('2d', { willReadFrequently: true });
 
     function esc(s) {
         return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -63,13 +79,233 @@
         }
     }
 
+    function setCamBadge(id, icon, text, cls) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.className = 'badge rounded-pill ' + cls;
+        el.innerHTML = '<i class="bi ' + icon + ' me-1"></i>' + esc(text);
+    }
+
+    function loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+            if (document.querySelector('script[src="' + src + '"]')) { resolve(); return; }
+            const s = document.createElement('script');
+            s.src = src;
+            s.crossOrigin = 'anonymous';
+            s.onload = () => resolve();
+            s.onerror = () => reject(new Error('Gagal memuat ' + src));
+            document.head.appendChild(s);
+        });
+    }
+
+    async function ensureFaceDetector() {
+        if (pFaceMode !== 'none' || pFaceLoading) return;
+        pFaceLoading = true;
+        setCamBadge('pBadgeFace', 'bi-person-bounding-box', 'Wajah: Memuat...', 'text-bg-secondary');
+
+        // 1. Coba Native FaceDetector API (instan di Chrome/Android)
+        if (typeof window.FaceDetector === 'function') {
+            try {
+                pNativeFaceDet = new window.FaceDetector({ fastMode: true, maxDetectedFaces: 3 });
+                pFaceMode = 'native';
+                pFaceLoading = false;
+                setCamBadge('pBadgeFace', 'bi-person-bounding-box', 'Wajah: Siap', 'text-bg-info text-dark');
+                return;
+            } catch (_) {
+                pNativeFaceDet = null;
+            }
+        }
+
+        // 2. Fallback: MediaPipe Face Detection (lazy-load CDN)
+        try {
+            await loadScriptOnce('https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js');
+            if (typeof window.FaceDetection !== 'function') throw new Error('FaceDetection unavailable');
+            const fd = new window.FaceDetection({
+                locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`
+            });
+            fd.setOptions({ model: 'short', minDetectionConfidence: 0.5 });
+            fd.onResults((results) => {
+                const dets = (results && results.detections) ? results.detections : [];
+                pLastFaces = dets.filter(d => d && d.boundingBox).map(d => {
+                    const bb = d.boundingBox;
+                    return {
+                        x: Math.max(0, (bb.xCenter || 0.5) - (bb.width || 0.2) / 2),
+                        y: Math.max(0, (bb.yCenter || 0.5) - (bb.height || 0.2) / 2),
+                        w: Math.min(1, bb.width || 0.2),
+                        h: Math.min(1, bb.height || 0.2)
+                    };
+                });
+                if (pLastFaces.length > 0) pLastFaceAt = Date.now();
+                drawFaceOverlay();
+                updateCamGuide();
+            });
+            pMpFaceDet = fd;
+            pFaceMode = 'mediapipe';
+            setCamBadge('pBadgeFace', 'bi-person-bounding-box', 'Wajah: Aktif', 'text-bg-info text-dark');
+        } catch (_) {
+            pFaceMode = 'none';
+            setCamBadge('pBadgeFace', 'bi-person-bounding-box', 'Wajah: Standar', 'text-bg-secondary');
+        } finally {
+            pFaceLoading = false;
+        }
+    }
+
+    function drawFaceOverlay() {
+        const v = document.getElementById('pCamVideo');
+        const ov = document.getElementById('pCamOverlay');
+        if (!v || !ov || !v.videoWidth || !v.videoHeight) return;
+        const rect = v.getBoundingClientRect();
+        const cw = Math.max(1, Math.round(rect.width));
+        const ch = Math.max(1, Math.round(rect.height));
+        if (ov.width !== cw || ov.height !== ch) {
+            ov.width = cw;
+            ov.height = ch;
+        }
+        const ctx = ov.getContext('2d');
+        ctx.clearRect(0, 0, cw, ch);
+
+        const activeFaces = (Date.now() - pLastFaceAt <= 1400) ? pLastFaces : [];
+        if (activeFaces.length === 0) return;
+
+        const mirror = pCamFacing === 'user';
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#10b981';
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+        activeFaces.forEach((f) => {
+            const fx = mirror ? (1 - f.x - f.w) * cw : f.x * cw;
+            const fy = f.y * ch;
+            const fw = f.w * cw;
+            const fh = f.h * ch;
+            ctx.beginPath();
+            ctx.roundRect ? ctx.roundRect(fx, fy, fw, fh, 8) : ctx.rect(fx, fy, fw, fh);
+            ctx.fill();
+            ctx.stroke();
+        });
+    }
+
+    function updateCamGuide() {
+        const stage = document.getElementById('pCamStage');
+        const guide = document.getElementById('pCamGuide');
+        const hasFace = (Date.now() - pLastFaceAt <= 1400) && pLastFaces.length > 0;
+
+        if (pFaceMode !== 'none') {
+            if (hasFace) {
+                setCamBadge('pBadgeFace', 'bi-person-check-fill', 'Wajah: ' + pLastFaces.length + ' Terdeteksi', 'text-bg-success');
+            } else {
+                setCamBadge('pBadgeFace', 'bi-person-bounding-box', 'Wajah: Tidak Ada', 'text-bg-warning text-dark');
+            }
+        }
+
+        const isGood = pLightGood && pSharpGood;
+        if (stage) {
+            stage.classList.toggle('cam-good', isGood);
+            stage.classList.toggle('cam-warn', !isGood);
+        }
+        if (guide) {
+            if (isGood && hasFace) guide.textContent = '✓ Cahaya, fokus & wajah baik — siap jepret';
+            else if (isGood) guide.textContent = '✓ Cahaya & fokus baik — siap jepret';
+            else if (!pLightGood) guide.textContent = pLightHint || 'Perbaiki pencahayaan kamera';
+            else guide.textContent = 'Tahan kamera stabil agar foto tidak blur';
+        }
+    }
+
+    function analyzeLiveCam() {
+        const v = document.getElementById('pCamVideo');
+        if (!pCamStream || !v || !v.videoWidth || !v.videoHeight) return;
+
+        // 1. Deteksi Cahaya (Luminansi) & Ketajaman (Laplacian Variance)
+        pProbeCtx.drawImage(v, 0, 0, pProbeCanvas.width, pProbeCanvas.height);
+        const img = pProbeCtx.getImageData(15, 10, 90, 70);
+        const d = img.data;
+        const w = img.width, h = img.height;
+        const gray = new Float32Array(w * h);
+        let sumLum = 0;
+        for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+            const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+            gray[p] = lum;
+            sumLum += lum;
+        }
+        const meanLum = sumLum / (w * h);
+
+        let lapSum = 0, lapSq = 0, lapCnt = 0;
+        for (let y = 1; y < h - 1; y++) {
+            for (let x = 1; x < w - 1; x++) {
+                const idx = y * w + x;
+                const lap = 4 * gray[idx] - gray[idx - 1] - gray[idx + 1] - gray[idx - w] - gray[idx + w];
+                lapSum += lap;
+                lapSq += lap * lap;
+                lapCnt++;
+            }
+        }
+        const lapMean = lapSum / Math.max(1, lapCnt);
+        const lapVar = (lapSq / Math.max(1, lapCnt)) - (lapMean * lapMean);
+
+        if (meanLum < 68) {
+            pLightGood = false;
+            pLightHint = 'Cahaya terlalu gelap — cari area terang';
+            setCamBadge('pBadgeLight', 'bi-moon-stars', 'Cahaya: Gelap', 'text-bg-warning text-dark');
+        } else if (meanLum > 218) {
+            pLightGood = false;
+            pLightHint = 'Cahaya terlalu silau / terang';
+            setCamBadge('pBadgeLight', 'bi-sun-fill', 'Cahaya: Silau', 'text-bg-warning text-dark');
+        } else {
+            pLightGood = true;
+            pLightHint = '';
+            setCamBadge('pBadgeLight', 'bi-brightness-high-fill', 'Cahaya: Baik', 'text-bg-success');
+        }
+
+        if (lapVar < 55) {
+            pSharpGood = false;
+            setCamBadge('pBadgeSharp', 'bi-droplet-half', 'Fokus: Blur', 'text-bg-danger');
+        } else if (lapVar < 120) {
+            pSharpGood = true;
+            setCamBadge('pBadgeSharp', 'bi-stars', 'Fokus: Cukup', 'text-bg-info text-dark');
+        } else {
+            pSharpGood = true;
+            setCamBadge('pBadgeSharp', 'bi-stars', 'Fokus: Tajam', 'text-bg-success');
+        }
+
+        // 2. Deteksi Wajah (Async tanpa blokir UI)
+        if (!pFaceBusy && pFaceMode === 'native' && pNativeFaceDet) {
+            pFaceBusy = true;
+            pNativeFaceDet.detect(v).then((faces) => {
+                const vw = v.videoWidth || 1, vh = v.videoHeight || 1;
+                pLastFaces = (faces || []).map((f) => ({
+                    x: f.boundingBox.x / vw,
+                    y: f.boundingBox.y / vh,
+                    w: f.boundingBox.width / vw,
+                    h: f.boundingBox.height / vh
+                }));
+                if (pLastFaces.length > 0) pLastFaceAt = Date.now();
+                drawFaceOverlay();
+                updateCamGuide();
+            }).catch(() => {}).finally(() => { pFaceBusy = false; });
+        } else if (!pFaceBusy && pFaceMode === 'mediapipe' && pMpFaceDet) {
+            pFaceBusy = true;
+            pMpFaceDet.send({ image: v }).catch(() => {}).finally(() => { pFaceBusy = false; });
+        } else {
+            drawFaceOverlay();
+            updateCamGuide();
+        }
+    }
+
     function stopCam() {
+        if (pCamTimer) {
+            clearInterval(pCamTimer);
+            pCamTimer = null;
+        }
         if (pCamStream) {
             pCamStream.getTracks().forEach(t => t.stop());
             pCamStream = null;
         }
+        pLastFaces = [];
+        pFaceBusy = false;
         const v = document.getElementById('pCamVideo');
-        if (v) { v.srcObject = null; v.classList.add('d-none'); }
+        if (v) v.srcObject = null;
+        const ov = document.getElementById('pCamOverlay');
+        if (ov) ov.getContext('2d')?.clearRect(0, 0, ov.width, ov.height);
+        document.getElementById('pCamStage')?.classList.add('d-none');
+        document.getElementById('pCamStatusBar')?.classList.add('d-none');
         document.getElementById('pBtnSnapCam')?.classList.add('d-none');
         document.getElementById('pBtnSwitchCam')?.classList.add('d-none');
         const bOpen = document.getElementById('pBtnOpenCam');
@@ -86,7 +322,7 @@
             let stream;
             try {
                 stream = await navigator.mediaDevices.getUserMedia({
-                    video: { facingMode: { ideal: pCamFacing }, width: { ideal: 960 }, height: { ideal: 720 } },
+                    video: { facingMode: { ideal: pCamFacing }, width: { ideal: 1280 }, height: { ideal: 960 } },
                     audio: false
                 });
             } catch (e) {
@@ -94,11 +330,22 @@
             }
             pCamStream = stream;
             const v = document.getElementById('pCamVideo');
-            if (v) { v.srcObject = stream; v.classList.remove('d-none'); }
+            if (v) {
+                v.srcObject = stream;
+                v.classList.toggle('mirror', pCamFacing === 'user');
+                await v.play().catch(() => {});
+            }
+            document.getElementById('pCamStage')?.classList.remove('d-none');
+            document.getElementById('pCamStatusBar')?.classList.remove('d-none');
             document.getElementById('pBtnSnapCam')?.classList.remove('d-none');
             document.getElementById('pBtnSwitchCam')?.classList.remove('d-none');
+            document.getElementById('pEnhancePanel')?.classList.add('d-none');
+            document.getElementById('pCamPreview')?.classList.add('d-none');
             const bOpen = document.getElementById('pBtnOpenCam');
             if (bOpen) bOpen.innerHTML = '<i class="bi bi-x-circle me-1"></i>Tutup Kamera';
+
+            ensureFaceDetector();
+            pCamTimer = setInterval(analyzeLiveCam, 320);
         } catch (err) {
             showToast('Gagal membuka kamera HP: ' + err.message, false);
         }
@@ -114,39 +361,194 @@
         startCam();
     }
 
-    function snapCam() {
-        const v = document.getElementById('pCamVideo');
-        const c = document.getElementById('pCamCanvas');
-        if (!v || !v.videoWidth || !c) return;
+    function clamp255(v) {
+        return v < 0 ? 0 : (v > 255 ? 255 : v);
+    }
 
-        const maxDim = 640;
-        let w = v.videoWidth, h = v.videoHeight;
-        if (w > maxDim || h > maxDim) {
-            if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+    // Smart resize (2-step jika resolusi tinggi agar tetap tajam tanpa aliasing)
+    function resizeVideoToCanvas(video, maxDim) {
+        let sw = video.videoWidth, sh = video.videoHeight;
+        let tw = sw, th = sh;
+        if (sw > maxDim || sh > maxDim) {
+            if (sw >= sh) { th = Math.max(1, Math.round((sh * maxDim) / sw)); tw = maxDim; }
+            else { tw = Math.max(1, Math.round((sw * maxDim) / sh)); th = maxDim; }
         }
-        c.width = w; c.height = h;
-        c.getContext('2d').drawImage(v, 0, 0, w, h);
+        const out = document.createElement('canvas');
+        out.width = tw;
+        out.height = th;
+        const ctx = out.getContext('2d', { willReadFrequently: true });
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
 
-        const qualities = [0.65, 0.55, 0.45, 0.35];
+        if (sw > tw * 2) {
+            const tmp = document.createElement('canvas');
+            tmp.width = Math.round(sw / 2);
+            tmp.height = Math.round(sh / 2);
+            const tctx = tmp.getContext('2d');
+            tctx.imageSmoothingEnabled = true;
+            tctx.imageSmoothingQuality = 'high';
+            tctx.drawImage(video, 0, 0, tmp.width, tmp.height);
+            ctx.drawImage(tmp, 0, 0, tw, th);
+        } else {
+            ctx.drawImage(video, 0, 0, tw, th);
+        }
+        return out;
+    }
+
+    // Enhance foto: Auto White Balance + Adaptive Gamma Exposure + Contrast + Unsharp Mask
+    function applyPhotoEnhance(srcCanvas, opts) {
+        const w = srcCanvas.width, h = srcCanvas.height;
+        const out = document.createElement('canvas');
+        out.width = w;
+        out.height = h;
+        const ctx = out.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(srcCanvas, 0, 0, w, h);
+
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+        const brightVal = Number(opts.brightness || 0);
+        const sharpVal  = Number(opts.sharpness || 0);
+
+        if (opts.enhance || brightVal !== 0) {
+            let sumR = 0, sumG = 0, sumB = 0, sumL = 0, cnt = 0;
+            const yStart = Math.floor(h * 0.12), yEnd = Math.floor(h * 0.88);
+            const xStart = Math.floor(w * 0.12), xEnd = Math.floor(w * 0.88);
+            for (let y = yStart; y < yEnd; y += 2) {
+                for (let x = xStart; x < xEnd; x += 2) {
+                    const idx = (y * w + x) * 4;
+                    const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+                    sumR += r; sumG += g; sumB += b;
+                    sumL += 0.299 * r + 0.587 * g + 0.114 * b;
+                    cnt++;
+                }
+            }
+            const avgR = sumR / Math.max(1, cnt);
+            const avgG = sumG / Math.max(1, cnt);
+            const avgB = sumB / Math.max(1, cnt);
+            const avgL = sumL / Math.max(1, cnt);
+            const grayAvg = (avgR + avgG + avgB) / 3;
+
+            let gainR = 1, gainG = 1, gainB = 1, gamma = 1.0, contrast = 1.0;
+            if (opts.enhance) {
+                gainR = Math.max(0.88, Math.min(1.15, 1 + 0.35 * ((grayAvg / Math.max(20, avgR)) - 1)));
+                gainG = Math.max(0.90, Math.min(1.12, 1 + 0.35 * ((grayAvg / Math.max(20, avgG)) - 1)));
+                gainB = Math.max(0.88, Math.min(1.16, 1 + 0.35 * ((grayAvg / Math.max(20, avgB)) - 1)));
+                if (avgL < 122) gamma = Math.max(0.72, avgL / 134);
+                else if (avgL > 180) gamma = Math.min(1.20, avgL / 160);
+                contrast = 1.07;
+            }
+            const brightShift = brightVal * 1.4;
+            const lutR = new Uint8ClampedArray(256);
+            const lutG = new Uint8ClampedArray(256);
+            const lutB = new Uint8ClampedArray(256);
+            for (let i = 0; i < 256; i++) {
+                const curve = (v) => {
+                    let x = clamp255(v) / 255;
+                    x = Math.pow(x, gamma);
+                    x = ((x - 0.5) * contrast + 0.5) * 255 + brightShift;
+                    return clamp255(x);
+                };
+                lutR[i] = curve(i * gainR);
+                lutG[i] = curve(i * gainG);
+                lutB[i] = curve(i * gainB);
+            }
+            for (let i = 0; i < data.length; i += 4) {
+                data[i]     = lutR[data[i]];
+                data[i + 1] = lutG[data[i + 1]];
+                data[i + 2] = lutB[data[i + 2]];
+            }
+        }
+
+        // Subtle Unsharp Masking agar detail tetap tajam meski ukuran file kecil
+        const sharpAmount = (opts.enhance ? (sharpVal / 100) * 0.72 : 0);
+        if (sharpAmount > 0.02) {
+            const copy = new Uint8ClampedArray(data);
+            const threshold = 4;
+            for (let y = 1; y < h - 1; y++) {
+                const row = y * w;
+                for (let x = 1; x < w - 1; x++) {
+                    const idx = (row + x) * 4;
+                    for (let c = 0; c < 3; c++) {
+                        const center = copy[idx + c];
+                        const blur = (
+                            copy[idx - 4 + c] + copy[idx + 4 + c] +
+                            copy[idx - w * 4 + c] + copy[idx + w * 4 + c] +
+                            center * 4
+                        ) * 0.125;
+                        const diff = center - blur;
+                        if (Math.abs(diff) > threshold) {
+                            data[idx + c] = clamp255(center + diff * sharpAmount);
+                        }
+                    }
+                }
+            }
+        }
+
+        ctx.putImageData(imgData, 0, 0);
+        return out;
+    }
+
+    function encodeCompressedJpeg(canvas, maxKb) {
+        const qualities = [0.80, 0.72, 0.65, 0.58, 0.50];
         let dataUrl = '', sizeKb = 0;
         for (let i = 0; i < qualities.length; i++) {
-            dataUrl = c.toDataURL('image/jpeg', qualities[i]);
+            dataUrl = canvas.toDataURL('image/jpeg', qualities[i]);
             sizeKb = Math.round((dataUrl.length * 0.75) / 1024);
-            if (sizeKb <= 100) break;
+            if (sizeKb <= maxKb) break;
         }
-        document.getElementById('foto_bukti_base64').value = dataUrl;
+        return { dataUrl, sizeKb };
+    }
+
+    function reprocessPhoto() {
+        if (!pRawSnapCanvas) return;
+        const enhance = !!document.getElementById('pChkEnhance')?.checked;
+        const brightness = parseInt(document.getElementById('pRangeBright')?.value || '0', 10) || 0;
+        const sharpness = parseInt(document.getElementById('pRangeSharp')?.value || '45', 10) || 0;
+
+        const vB = document.getElementById('pValBright');
+        const vS = document.getElementById('pValSharp');
+        if (vB) vB.textContent = (brightness > 0 ? '+' : '') + brightness;
+        if (vS) vS.textContent = sharpness + '%';
+
+        const processed = applyPhotoEnhance(pRawSnapCanvas, { enhance, brightness, sharpness });
+        const { dataUrl, sizeKb } = encodeCompressedJpeg(processed, 90);
+
+        const inp = document.getElementById('foto_bukti_base64');
+        if (inp) inp.value = dataUrl;
         const prev = document.getElementById('pCamPreview');
         if (prev) { prev.src = dataUrl; prev.classList.remove('d-none'); }
-        document.getElementById('pBtnRetakeCam')?.classList.remove('d-none');
         const hint = document.getElementById('pCamHint');
-        if (hint) hint.textContent = 'Foto kamera siap dikirim (' + sizeKb + ' KB, ' + w + 'x' + h + ' px).';
+        if (hint) {
+            hint.textContent = 'Foto siap dikirim (' + sizeKb + ' KB, ' + processed.width + '×' + processed.height + ' px' + (enhance ? ', Enhanced' : ', Asli') + ').';
+        }
+    }
+
+    function resetEnhance() {
+        const chk = document.getElementById('pChkEnhance');
+        const rb = document.getElementById('pRangeBright');
+        const rs = document.getElementById('pRangeSharp');
+        if (chk) chk.checked = true;
+        if (rb) rb.value = '0';
+        if (rs) rs.value = '45';
+        reprocessPhoto();
+    }
+
+    function snapCam() {
+        const v = document.getElementById('pCamVideo');
+        if (!v || !v.videoWidth) return;
+
+        pRawSnapCanvas = resizeVideoToCanvas(v, 800);
+        document.getElementById('pBtnRetakeCam')?.classList.remove('d-none');
+        document.getElementById('pEnhancePanel')?.classList.remove('d-none');
+        reprocessPhoto();
         stopCam();
     }
 
     function retakeCam() {
+        pRawSnapCanvas = null;
         const f = document.getElementById('foto_bukti_base64');
         if (f) f.value = '';
+        document.getElementById('pEnhancePanel')?.classList.add('d-none');
         startCam();
     }
 
@@ -281,6 +683,7 @@
 
     function resetPelanggar() {
         stopCam();
+        pRawSnapCanvas = null;
         const form = document.getElementById('formCatatPelanggaran');
         if (form) {
             form.reset();
@@ -293,8 +696,9 @@
         const prev = document.getElementById('pCamPreview');
         if (prev) { prev.src = ''; prev.classList.add('d-none'); }
         document.getElementById('pBtnRetakeCam')?.classList.add('d-none');
+        document.getElementById('pEnhancePanel')?.classList.add('d-none');
         const hint = document.getElementById('pCamHint');
-        if (hint) hint.textContent = 'Kamera langsung saja (tanpa galeri). Otomatis di-resize & kompres kecil (\u2264 100 KB).';
+        if (hint) hint.textContent = 'Kamera langsung saja (tanpa galeri). Auto-resize \u2264 800 px, kompres hemat (\u2264 90 KB) tetap tajam.';
         const cont = document.getElementById('portalItemsContainer');
         if (cont) cont.innerHTML = '';
         hitungTotal();
@@ -458,6 +862,7 @@
     async function loadTab(tab, pushHistory = true) {
         if (!container) return;
         stopCam();
+        pRawSnapCanvas = null;
         currentTab = tab;
         toggleDrawer(false);
 
@@ -525,6 +930,8 @@
         switchCam,
         snapCam,
         retakeCam,
+        reprocessPhoto,
+        resetEnhance,
         previewBukti,
         verifikasiLog,
         toggleAnggota,

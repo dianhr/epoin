@@ -243,7 +243,7 @@ if (!function_exists('satgas_save_bukti_photo')) {
             if ($src) {
                 $ow = imagesx($src);
                 $oh = imagesy($src);
-                $maxDim = 640;
+                $maxDim = 800;
                 $nw = $ow;
                 $nh = $oh;
                 if ($ow > $maxDim || $oh > $maxDim) {
@@ -260,9 +260,9 @@ if (!function_exists('satgas_save_bukti_photo')) {
                 imagefill($dst, 0, 0, $white);
                 imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $ow, $oh);
                 imagedestroy($src);
-                foreach ([62, 52, 42, 34] as $q) {
+                foreach ([78, 70, 62, 54] as $q) {
                     @imagejpeg($dst, $abs_path, $q);
-                    if (@filesize($abs_path) <= 120 * 1024) {
+                    if (@filesize($abs_path) <= 110 * 1024) {
                         break;
                     }
                 }
