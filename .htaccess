@@ -3,7 +3,7 @@ Options -Indexes
 
 # Blokir akses langsung ke folder sensitif (termasuk pola double-slash seperti //config/ dan folder .git)
 <IfModule mod_alias.c>
-    RedirectMatch 403 (?i)^/+(config|dapodik|includes|\.git)(/|$)
+    RedirectMatch 403 (?i)^/+(config|dapodik|includes|database|\.git)(/|$)
 </IfModule>
 
 # Blokir akses langsung ke file sensitif (dump SQL, Excel/CSV Dapodik, backup, env, log, config, skrip)

@@ -5,6 +5,7 @@ config/koneksi.php
 
 # Data sensitif siswa, dump SQL, dan file Excel/CSV
 *.sql
+!database/schema.sql
 *.xlsx
 *.xls
 *.csv
