@@ -30,6 +30,118 @@ function sdm_h($v): string
     return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 }
 
+function sdm_get_signatories(mysqli $conn): array
+{
+    $kepsek_nama = '';
+    $kepsek_nip  = '';
+    try {
+        $chkSr = @$conn->query("SHOW TABLES LIKE 'tb_setting_rapor'");
+        if ($chkSr && $chkSr->num_rows > 0) {
+            $resSr = @$conn->query("SELECT kepala_sekolah, nip_kepala FROM tb_setting_rapor LIMIT 1");
+            if ($resSr && ($rowSr = $resSr->fetch_assoc())) {
+                $kepsek_nama = trim((string)($rowSr['kepala_sekolah'] ?? ''));
+                $kepsek_nip  = trim((string)($rowSr['nip_kepala'] ?? ''));
+            }
+        }
+    } catch (Throwable $e) {
+    }
+
+    $pelapor_nama = trim((string)($_SESSION['nama_user'] ?? ($_SESSION['username'] ?? '')));
+    $pelapor_nip  = '';
+    $id_guru_login = (int)($_SESSION['id_guru'] ?? 0);
+    if ($id_guru_login > 0) {
+        if ($stG = @$conn->prepare("SELECT nama_guru, nip FROM guru WHERE id_guru = ? LIMIT 1")) {
+            $stG->bind_param('i', $id_guru_login);
+            if ($stG->execute()) {
+                $rg = $stG->get_result()->fetch_assoc();
+                if ($rg) {
+                    if (!empty(trim((string)($rg['nama_guru'] ?? '')))) {
+                        $pelapor_nama = trim((string)$rg['nama_guru']);
+                    }
+                    $nipVal = trim((string)($rg['nip'] ?? ''));
+                    if ($nipVal !== '' && strpos($nipVal, '@') === false) {
+                        $pelapor_nip = $nipVal;
+                    }
+                }
+            }
+            $stG->close();
+        }
+    }
+
+    return [
+        'kepsek_nama'     => $kepsek_nama,
+        'kepsek_nip'      => $kepsek_nip,
+        'pelapor_jabatan' => 'Tim SDM',
+        'pelapor_nama'    => $pelapor_nama,
+        'pelapor_nip'     => $pelapor_nip,
+    ];
+}
+
+function sdm_get_tahun_ajaran_options(mysqli $conn): array
+{
+    $list = [];
+    $active = '';
+
+    // 1. Baca dari tb_tahun_ajaran jika tersedia
+    try {
+        $chkTa = @$conn->query("SHOW TABLES LIKE 'tb_tahun_ajaran'");
+        if ($chkTa && $chkTa->num_rows > 0) {
+            $resTa = @$conn->query("SELECT tahun_ajaran, is_active FROM tb_tahun_ajaran ORDER BY tahun_ajaran DESC");
+            if ($resTa) {
+                while ($row = $resTa->fetch_assoc()) {
+                    $ta = trim((string)($row['tahun_ajaran'] ?? ''));
+                    if (preg_match('/^(\d{4})\s*\/\s*(\d{4})$/', $ta, $m)) {
+                        $norm = $m[1] . '/' . $m[2];
+                        $list[$norm] = $norm;
+                        if (!empty($row['is_active']) && $active === '') {
+                            $active = $norm;
+                        }
+                    }
+                }
+            }
+        }
+    } catch (Throwable $e) {
+    }
+
+    // 2. Tambahkan rentang tahun ajaran yang punya data di tugas_guru
+    try {
+        $resY = @$conn->query("
+            SELECT DISTINCT
+                CASE WHEN MONTH(tanggal) >= 7 THEN YEAR(tanggal) ELSE YEAR(tanggal) - 1 END AS start_yr
+            FROM tugas_guru
+            WHERE tanggal IS NOT NULL
+            ORDER BY start_yr DESC
+        ");
+        if ($resY) {
+            while ($ry = $resY->fetch_assoc()) {
+                $sy = (int)($ry['start_yr'] ?? 0);
+                if ($sy >= 2020 && $sy <= 2100) {
+                    $norm = $sy . '/' . ($sy + 1);
+                    $list[$norm] = $norm;
+                }
+            }
+        }
+    } catch (Throwable $e) {
+    }
+
+    // 3. Pastikan tahun ajaran berjalan selalu ada
+    $nowM = (int)date('n');
+    $nowY = (int)date('Y');
+    $curStart = ($nowM >= 7) ? $nowY : ($nowY - 1);
+    $curNorm = $curStart . '/' . ($curStart + 1);
+    $list[$curNorm] = $curNorm;
+
+    if ($active === '') {
+        $active = $curNorm;
+    }
+
+    krsort($list);
+    return [
+        'active' => $active,
+        'list'   => array_values($list),
+    ];
+}
+
 function sdm_render_layout_start(string $title, string $activeMenu = 'harian', string $extraHead = ''): void
 {
     $nama = $_SESSION['nama_user'] ?? ($_SESSION['username'] ?? 'Petugas SDM');
@@ -39,9 +151,10 @@ function sdm_render_layout_start(string $title, string $activeMenu = 'harian', s
     $hasMultiRoles = isset($_SESSION['roles']) && is_array($_SESSION['roles']) && count($_SESSION['roles']) > 1;
 
     $menus = [
-        ['key' => 'harian',      'label' => 'Mapping Guru Harian',    'icon' => 'bi-geo-alt-fill',         'href' => 'index.php?tab=harian'],
-        ['key' => 'rekap',       'label' => 'Rekap Kehadiran Guru',   'icon' => 'bi-calendar2-week-fill',  'href' => 'index.php?tab=rekap'],
-        ['key' => 'kepegawaian', 'label' => 'Data Kepegawaian',       'icon' => 'bi-person-badge-fill',    'href' => 'kepegawaian.php'],
+        ['key' => 'harian',      'label' => 'Mapping Guru Harian',        'icon' => 'bi-geo-alt-fill',        'href' => 'index.php'],
+        ['key' => 'rekap',       'label' => 'Rekapitulasi Rentang Tanggal','icon' => 'bi-calendar2-week-fill', 'href' => 'rekap.php'],
+        ['key' => 'grafik',      'label' => 'Grafik Resume Tahun Ajaran', 'icon' => 'bi-graph-up-arrow',      'href' => 'grafik_tahunan.php'],
+        ['key' => 'kepegawaian', 'label' => 'Data Kepegawaian',           'icon' => 'bi-person-badge-fill',   'href' => 'kepegawaian.php'],
     ];
     ?>
 <!DOCTYPE html>

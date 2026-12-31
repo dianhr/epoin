@@ -192,6 +192,7 @@
         const filterTanggal = payload.filter_tanggal || '';
         const filterMulai = payload.filter_mulai || '';
         const filterAkhir = payload.filter_akhir || '';
+        const signatories = payload.signatories || {};
 
         const totalSesi = Number(daily.total_sesi || 0);
         const totalGuruHari = Number(daily.total_guru || 0);
@@ -216,6 +217,7 @@
             jmlDiberikan, jmlTidakAda, pctDiberikan,
             avgPctPeriod, trendInfo, clusterInfo, trendSvg,
             dailyNoTask: daily.no_task_list || [],
+            signatories,
         };
 
         // Distribusi Klaster HTML
@@ -410,8 +412,8 @@
   ${focusTable}
   <table class="ttd">
     <tr>
-      <td>Mengetahui,<br>Kepala SMK Negeri 1 Cikampek<div class="ttd-sp"></div><strong><u>........................................</u></strong></td>
-      <td>Cikampek, ${esc(fmtDateId(a.filterTanggal))}<br>Tim Kurikulum / Administrator E-Poin<div class="ttd-sp"></div><strong><u>........................................</u></strong></td>
+      <td>Mengetahui,<br>Kepala SMK Negeri 1 Cikampek<div class="ttd-sp"></div><strong><u>${esc((a.signatories && a.signatories.kepsek_nama) || '........................................')}</u></strong>${a.signatories && a.signatories.kepsek_nip ? `<br><span style="font-size:9pt;">NIP. ${esc(a.signatories.kepsek_nip)}</span>` : ''}</td>
+      <td>Cikampek, ${esc(fmtDateId(a.filterTanggal))}<br>${esc((a.signatories && a.signatories.pelapor_jabatan) || 'Tim Kurikulum / Administrator E-Poin')}<div class="ttd-sp"></div><strong><u>${esc((a.signatories && a.signatories.pelapor_nama) || '........................................')}</u></strong>${a.signatories && a.signatories.pelapor_nip ? `<br><span style="font-size:9pt;">NIP. ${esc(a.signatories.pelapor_nip)}</span>` : ''}</td>
     </tr>
   </table>
   <script>window.onload = function(){ window.print(); };<\/script>
@@ -476,6 +478,7 @@
         const filterMulai = payload.filter_mulai || '';
         const filterAkhir = payload.filter_akhir || '';
         const totalHariKerja = Number(payload.total_hari_kerja || 0);
+        const signatories = payload.signatories || {};
 
         const clusterInfo = clusterTeachers(rekap);
         const evaluated = rekap.filter((r) => Number(r.total_kehadiran_seharusnya || 0) > 0 || Number(r.jumlah_kehadiran || 0) > 0);
@@ -511,6 +514,7 @@
             filterMulai, filterAkhir, totalHariKerja,
             totalRealisasi, totalTarget, schoolPct, avgTeacherPct,
             trendLabel, trendColor, slope, clusterInfo, rekapSvg,
+            signatories,
         };
 
         const prioCount = clusterInfo.tiers[3].members.length;
@@ -715,8 +719,8 @@
   ${focusTable}
   <table class="ttd">
     <tr>
-      <td>Mengetahui,<br>Kepala SMK Negeri 1 Cikampek<div class="ttd-sp"></div><strong><u>........................................</u></strong></td>
-      <td>Cikampek, ${esc(fmtDateId(a.filterAkhir))}<br>Tim Kurikulum / Administrator E-Poin<div class="ttd-sp"></div><strong><u>........................................</u></strong></td>
+      <td>Mengetahui,<br>Kepala SMK Negeri 1 Cikampek<div class="ttd-sp"></div><strong><u>${esc((a.signatories && a.signatories.kepsek_nama) || '........................................')}</u></strong>${a.signatories && a.signatories.kepsek_nip ? `<br><span style="font-size:9pt;">NIP. ${esc(a.signatories.kepsek_nip)}</span>` : ''}</td>
+      <td>Cikampek, ${esc(fmtDateId(a.filterAkhir))}<br>${esc((a.signatories && a.signatories.pelapor_jabatan) || 'Tim Kurikulum / Administrator E-Poin')}<div class="ttd-sp"></div><strong><u>${esc((a.signatories && a.signatories.pelapor_nama) || '........................................')}</u></strong>${a.signatories && a.signatories.pelapor_nip ? `<br><span style="font-size:9pt;">NIP. ${esc(a.signatories.pelapor_nip)}</span>` : ''}</td>
     </tr>
   </table>
   <script>window.onload = function(){ window.print(); };<\/script>
