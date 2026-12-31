@@ -64,6 +64,8 @@ if (isset($_GET['action']) && $_GET['action'] === 'search_siswa') {
 }
 
 include __DIR__ . '/setup_fisik_siswa_table.php';
+require_once __DIR__ . '/../includes/fisik_riwayat_helper.php';
+fisik_riwayat_ensure_table($conn);
 
 $message = '';
 $message_type = '';
@@ -101,9 +103,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['simpan_fisik'])) {
 
         if ($stmt_fisik) {
             $stmt_fisik->bind_param('iissidddss', $id_siswa, $id_guru, $tempat_lahir, $tanggal_lahir, $umur, $tinggi_badan, $berat_badan, $imt, $kategori_imt, $keterangan);
-            $message = $stmt_fisik->execute() ? 'Data fisik siswa berhasil disimpan.' : 'Data fisik gagal disimpan: ' . $stmt_fisik->error;
-            $message_type = $stmt_fisik->affected_rows >= 0 && $message === 'Data fisik siswa berhasil disimpan.' ? 'success' : 'danger';
+            $exec_ok = $stmt_fisik->execute();
+            $message = $exec_ok ? 'Data fisik siswa berhasil disimpan.' : 'Data fisik gagal disimpan: ' . $stmt_fisik->error;
+            $message_type = $exec_ok ? 'success' : 'danger';
             $stmt_fisik->close();
+            if ($exec_ok) {
+                fisik_riwayat_save_snapshot($conn, $id_siswa, $tinggi_badan, $berat_badan, $imt, $kategori_imt, $keterangan, $id_guru);
+            }
         } else {
             $message = 'Query data fisik gagal diproses: ' . $conn->error;
             $message_type = 'danger';

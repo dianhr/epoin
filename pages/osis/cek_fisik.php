@@ -1,6 +1,7 @@
 <?php
 session_start();
 include '../../config/koneksi.php';
+require_once '../../includes/fisik_riwayat_helper.php';
 
 if (!isset($_SESSION['login_siswa'])) {
     header("Location: ../../login_siswa.php");
@@ -88,6 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $success = "Gagal menyimpan data fisik: " . htmlspecialchars($conn->error);
     } else {
         $success = "Data fisik berhasil disimpan!";
+        fisik_riwayat_save_snapshot($conn, $id_siswa, $tinggi_badan, $berat_badan, $imt, $kategori_imt, '');
     }
     // Refresh data
     $stmt = $conn->prepare("SELECT * FROM fisik_siswa WHERE id_siswa = ?");
