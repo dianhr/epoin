@@ -329,6 +329,47 @@ if ($tkji_has_data) {
     }
 }
 
+// Perbandingan spesifik dengan semester lalu (peningkatan / penurunan indeks, kategori & aspek)
+$tkji_compare_text = '';
+if ($tkji_has_data && $prev_uprak && $prev_rata_rata !== null) {
+    $prev_idx100 = max(0.0, min(100.0, ($prev_rata_rata / $tkji_max_scale) * 100.0));
+    $prev_cat_lbl = $prev_idx100 >= 88.0 ? 'Baik Sekali (BS)'
+        : ($prev_idx100 >= 72.0 ? 'Baik (B)'
+        : ($prev_idx100 >= 56.0 ? 'Sedang (S)'
+        : ($prev_idx100 >= 40.0 ? 'Kurang (K)' : 'Kurang Sekali (KS)')));
+    $delta_idx = round($tkji_index100 - $prev_idx100, 1);
+
+    if ($delta_idx > 0) {
+        $status_ubah = 'mengalami PENINGKATAN sebesar +' . number_format($delta_idx, 1) . ' poin';
+    } elseif ($delta_idx < 0) {
+        $status_ubah = 'mengalami PENURUNAN sebesar ' . number_format($delta_idx, 1) . ' poin';
+    } else {
+        $status_ubah = 'STABIL (0,0 poin)';
+    }
+
+    $best_gain_lbl = ''; $best_gain_val = 0.0;
+    $worst_drop_lbl = ''; $worst_drop_val = 0.0;
+    foreach ($nilai_items as $it_c) {
+        if ($it_c['diff'] === null) continue;
+        if ($it_c['diff'] > $best_gain_val) {
+            $best_gain_val = $it_c['diff'];
+            $best_gain_lbl = $it_c['label'];
+        }
+        if ($it_c['diff'] < $worst_drop_val) {
+            $worst_drop_val = $it_c['diff'];
+            $worst_drop_lbl = $it_c['label'];
+        }
+    }
+
+    $tkji_compare_text = 'Dibandingkan ' . $prev_label . ' (' . $prev_cat_lbl . ' • ' . number_format($prev_idx100, 1) . '/100), kebugaran peserta didik ' . $status_ubah . '.';
+    if ($best_gain_lbl !== '') {
+        $tkji_compare_text .= ' Peningkatan tertinggi pada ' . $best_gain_lbl . ' (+' . number_format($best_gain_val, 1) . ').';
+    }
+    if ($worst_drop_lbl !== '') {
+        $tkji_compare_text .= ' Penurunan tercatat pada ' . $worst_drop_lbl . ' (' . number_format($worst_drop_val, 1) . ').';
+    }
+}
+
 // Prediksi tren (Regresi Linear sederhana) bila sudah ada >= 2 semester
 $tkji_prediksi_text = '';
 if (count($history_uprak) >= 2) {
@@ -359,44 +400,49 @@ if (count($history_uprak) >= 2) {
     <style>
         body { background: #f3f6fb; font-family: "Times New Roman", serif; color: #000; }
         .sheet {
-            max-width: 210mm;
-            min-height: 280mm;
-            margin: 18px auto;
+            width: 215mm;
+            max-width: 100%;
+            min-height: 330mm;
+            margin: 14px auto;
             background: #fff;
-            padding: 18mm 20mm;
+            padding: 10mm 14mm;
             box-shadow: 0 4px 18px rgba(0,0,0,.08);
+            box-sizing: border-box;
         }
         .kop {
             border-bottom: 3px double #000;
-            padding-bottom: 10px;
-            margin-bottom: 18px;
+            padding-bottom: 6px;
+            margin-bottom: 10px;
             text-align: center;
         }
-        .kop h4 { margin: 0; font-weight: 700; text-transform: uppercase; font-size: 16pt; }
-        .kop p { margin: 2px 0 0; font-size: 10pt; }
-        .judul-surat { text-align: center; margin-bottom: 16px; }
-        .judul-surat h5 { margin: 0; font-weight: 700; text-decoration: underline; text-transform: uppercase; font-size: 13pt; }
-        .judul-surat small { font-size: 10.5pt; }
-        table.identitas { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 11.5pt; }
-        table.identitas td { padding: 3px 4px; vertical-align: top; }
-        table.identitas td.lbl { width: 28%; }
+        .kop h4 { margin: 0; font-weight: 700; text-transform: uppercase; font-size: 14.5pt; }
+        .kop p { margin: 1px 0 0; font-size: 9.5pt; }
+        .judul-surat { text-align: center; margin-bottom: 10px; }
+        .judul-surat h5 { margin: 0; font-weight: 700; text-decoration: underline; text-transform: uppercase; font-size: 12pt; }
+        .judul-surat small { font-size: 9.5pt; }
+        .intro-p { font-size: 10.5pt; text-align: justify; margin: 0 0 7px; line-height: 1.35; }
+        table.identitas { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 10.5pt; }
+        table.identitas td { padding: 1.5px 4px; vertical-align: top; }
+        table.identitas td.lbl { width: 26%; }
         table.identitas td.sep { width: 3%; text-align: center; }
-        table.nilai { width: 100%; border-collapse: collapse; margin: 12px 0 14px; font-size: 11pt; }
-        table.nilai th, table.nilai td { border: 1px solid #000; padding: 6px 8px; }
+        table.nilai { width: 100%; border-collapse: collapse; margin: 6px 0 9px; font-size: 10pt; }
+        table.nilai th, table.nilai td { border: 1px solid #000; padding: 4px 7px; }
         table.nilai th { background: #f1f5f9; text-align: center; }
         .imt-box {
             border: 1px solid #000;
-            padding: 10px 14px;
-            margin-bottom: 12px;
-            font-size: 11pt;
+            padding: 7px 11px;
+            margin-bottom: 9px;
+            font-size: 10pt;
             background: #fafafa;
+            line-height: 1.35;
         }
         .tkji-box {
             border: 1px solid #000;
-            padding: 10px 14px;
-            margin-bottom: 14px;
-            font-size: 10.5pt;
+            padding: 7px 11px;
+            margin-bottom: 9px;
+            font-size: 9.8pt;
             background: #f8fafc;
+            line-height: 1.35;
             page-break-inside: avoid;
             break-inside: avoid;
         }
@@ -406,30 +452,30 @@ if (count($history_uprak) >= 2) {
             align-items: center;
             flex-wrap: wrap;
             gap: 6px;
-            padding-bottom: 6px;
-            margin-bottom: 7px;
+            padding-bottom: 4px;
+            margin-bottom: 5px;
             border-bottom: 1px dashed #94a3b8;
         }
         .tkji-pill {
             display: inline-block;
-            padding: 2px 10px;
+            padding: 1px 9px;
             border-radius: 999px;
-            font-size: 9.5pt;
+            font-size: 9pt;
             font-weight: 700;
             border: 1px solid currentColor;
         }
         .chart-box {
             border: 1px solid #000;
-            padding: 10px 12px;
-            margin-bottom: 14px;
+            padding: 7px 10px;
+            margin-bottom: 9px;
             background: #fff;
             page-break-inside: avoid;
             break-inside: avoid;
         }
         .chart-title {
-            font-size: 10.5pt;
+            font-size: 9.8pt;
             font-weight: 700;
-            margin-bottom: 6px;
+            margin-bottom: 4px;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -437,7 +483,7 @@ if (count($history_uprak) >= 2) {
             gap: 6px;
         }
         .chart-legend {
-            font-size: 9pt;
+            font-size: 8.5pt;
             font-weight: 400;
             display: inline-flex;
             align-items: center;
@@ -445,8 +491,8 @@ if (count($history_uprak) >= 2) {
         }
         .leg-dot {
             display: inline-block;
-            width: 10px;
-            height: 10px;
+            width: 9px;
+            height: 9px;
             border-radius: 2px;
             margin-right: 4px;
             vertical-align: middle;
@@ -454,23 +500,23 @@ if (count($history_uprak) >= 2) {
         .diff-up { color: #15803d; font-weight: 700; }
         .diff-down { color: #b91c1c; font-weight: 700; }
         .diff-flat { color: #475569; }
-        .ttd-wrap { margin-top: 22px; width: 100%; font-size: 11pt; page-break-inside: avoid; break-inside: avoid; }
+        .ttd-wrap { margin-top: 10px; width: 100%; font-size: 10.2pt; page-break-inside: avoid; break-inside: avoid; }
         .ttd-wrap td { width: 50%; vertical-align: top; text-align: center; padding: 0 10px; }
-        .ttd-space { height: 64px; }
+        .ttd-space { height: 48px; }
         @media print {
-            @page { size: A4 portrait; margin: 10mm 15mm; }
-            body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            @page { size: 215mm 330mm; margin: 9mm 14mm; }
+            html, body { width: 215mm; height: 330mm; margin: 0; padding: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .no-print { display: none !important; }
-            .sheet { max-width: 100%; min-height: auto; margin: 0; padding: 0; box-shadow: none; }
+            .sheet { width: 100%; max-width: 100%; min-height: auto; margin: 0; padding: 0; box-shadow: none; }
         }
     </style>
 </head>
 <body>
     <div class="no-print bg-dark text-white py-2 px-3 sticky-top">
         <div class="container d-flex justify-content-between align-items-center">
-            <span class="small">Surat Keterangan Hasil Ujian Praktek PJOK — <?= htmlspecialchars($siswa['nama_siswa']) ?></span>
+            <span class="small">Surat Keterangan Hasil Ujian Praktek PJOK — <?= htmlspecialchars($siswa['nama_siswa']) ?> &bull; <span class="badge bg-success">1 Lembar F4 (215×330 mm)</span></span>
             <div class="d-flex gap-2">
-                <button onclick="window.print()" class="btn btn-primary btn-sm">Cetak / Simpan PDF</button>
+                <button onclick="window.print()" class="btn btn-primary btn-sm">Cetak F4 / Simpan PDF</button>
                 <button onclick="window.close()" class="btn btn-outline-light btn-sm">Tutup</button>
             </div>
         </div>
@@ -488,7 +534,7 @@ if (count($history_uprak) >= 2) {
             <small>Tahun Pelajaran <?= htmlspecialchars($tahun_pelajaran ?: '-') ?> &bull; Semester <?= $semester ?> (<?= ($semester % 2 === 0) ? 'Genap' : 'Ganjil' ?>)</small>
         </div>
 
-        <p style="font-size:11.5pt; text-align:justify; margin-bottom:12px;">
+        <p class="intro-p">
             Yang bertanda tangan di bawah ini, Guru Mata Pelajaran <?= htmlspecialchars($mapel_nama) ?> <?= htmlspecialchars($sekolah['nama_sekolah']) ?>, menerangkan bahwa peserta didik berikut:
         </p>
 
@@ -511,7 +557,7 @@ if (count($history_uprak) >= 2) {
             </tr>
         </table>
 
-        <p style="font-size:11.5pt; margin-bottom:6px;">
+        <p class="intro-p" style="margin-bottom:4px;">
             Telah mengikuti Ujian Praktek Kebugaran Jasmani dengan perolehan hasil sebagai berikut:
         </p>
 
@@ -620,7 +666,7 @@ if (count($history_uprak) >= 2) {
                     <span><span class="leg-dot" style="background:#065f46;"></span>Sem. Ini</span>
                 </span>
             </div>
-            <svg viewBox="0 0 <?= $svgW ?> <?= $svgH ?>" width="100%" style="display:block; max-height:195px; font-family: Arial, sans-serif;">
+            <svg viewBox="0 0 <?= $svgW ?> <?= $svgH ?>" width="100%" style="display:block; max-height:145px; font-family: Arial, sans-serif;">
                 <?php for ($g = 0; $g <= 4; $g++):
                     $gv = ($max_bar_val / 4) * $g;
                     $gy = $padT + $plotH - ($plotH * ($g / 4));
@@ -688,7 +734,7 @@ if (count($history_uprak) >= 2) {
             ?>
             <div style="border-top:1px dashed #cbd5e1; margin-top:8px; padding-top:6px;">
                 <div style="font-size:9.5pt; font-weight:700; margin-bottom:2px;">Tren Nilai Rata-Rata Lintas Semester</div>
-                <svg viewBox="0 0 <?= $tW ?> <?= $tH ?>" width="100%" style="display:block; max-height:115px; font-family: Arial, sans-serif;">
+                <svg viewBox="0 0 <?= $tW ?> <?= $tH ?>" width="100%" style="display:block; max-height:85px; font-family: Arial, sans-serif;">
                     <line x1="<?= $tpL ?>" y1="<?= $tpT + $tPlotH ?>" x2="<?= $tW - $tpR ?>" y2="<?= $tpT + $tPlotH ?>" stroke="#cbd5e1" stroke-width="1" />
                     <polyline fill="none" stroke="#0284c7" stroke-width="2.2" points="<?= $poly ?>" />
                     <?php foreach ($pts as $p): ?>
@@ -743,8 +789,13 @@ if (count($history_uprak) >= 2) {
                 <strong>Keunggulan Fisik:</strong> <?= htmlspecialchars($tkji_strong_label) ?> (<?= number_format((float)$tkji_strong_val, 1) ?>) &nbsp;|&nbsp;
                 <strong>Aspek Perlu Ditingkatkan:</strong> <?= htmlspecialchars($tkji_weak_label) ?> (<?= number_format((float)$tkji_weak_val, 1) ?>)
             </div>
+            <?php if ($tkji_compare_text !== ''): ?>
+            <div style="margin-bottom:4px;">
+                <strong>Perbandingan Semester Lalu:</strong> <?= htmlspecialchars($tkji_compare_text) ?>
+            </div>
+            <?php endif; ?>
             <?php if ($tkji_prediksi_text !== ''): ?>
-            <div style="margin-bottom:5px;">
+            <div style="margin-bottom:4px;">
                 <strong>Analisis Tren:</strong> <?= htmlspecialchars($tkji_prediksi_text) ?>
             </div>
             <?php endif; ?>
@@ -758,7 +809,7 @@ if (count($history_uprak) >= 2) {
             <?php endif; ?>
         </div>
 
-        <p style="font-size:11.5pt; text-align:justify;">
+        <p class="intro-p" style="margin-bottom:6px;">
             Demikian surat keterangan hasil ujian praktek ini dibuat dengan sebenar-benarnya untuk dapat dipergunakan sebagaimana mestinya.
         </p>
 
