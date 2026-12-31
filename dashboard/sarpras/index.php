@@ -126,6 +126,10 @@ if ($rP = @$conn->query("SELECT COUNT(*) AS c FROM sarpras_peminjaman WHERE stat
                     <div class="small text-muted d-none d-sm-block">Bidang Sarana &amp; Prasarana &bull; SMKN 1 Cikampek</div>
                 </div>
             </div>
+            <?php
+                require_once __DIR__ . '/../../includes/pengumuman_kegiatan_db.php';
+                echo pengumuman_kegiatan_render_topbar_widget($conn, 'sarpras', '../pengumuman_kegiatan.php');
+            ?>
             <div class="d-flex align-items-center gap-2">
                 <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2">
                     <i class="bi bi-person-badge-fill me-1"></i><?= htmlspecialchars($namaUser) ?>
@@ -135,10 +139,6 @@ if ($rP = @$conn->query("SELECT COUNT(*) AS c FROM sarpras_peminjaman WHERE stat
 
         <main class="sp-content">
             <div id="spToastBox" style="position:fixed; top:16px; right:16px; z-index:2000; max-width:360px;"></div>
-            <?php
-                require_once __DIR__ . '/../../includes/pengumuman_kegiatan_db.php';
-                echo pengumuman_kegiatan_render_banner($conn, 'sarpras', '../pengumuman_kegiatan.php');
-            ?>
             <div id="sarprasMain"></div>
         </main>
     </div>

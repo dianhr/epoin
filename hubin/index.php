@@ -15,8 +15,6 @@ $hubinJsVer  = @filemtime(__DIR__ . '/../assets/js/hubin-beranda.js') ?: time();
 
 $extraHead = '<link href="../assets/css/hubin-beranda.css?v=' . $hubinCssVer . '" rel="stylesheet">';
 hubin_render_layout_start('Dashboard Hubungan Industri', 'index.php', $extraHead);
-require_once __DIR__ . '/../includes/pengumuman_kegiatan_db.php';
-echo pengumuman_kegiatan_render_banner($conn, 'hubin', '../dashboard/pengumuman_kegiatan.php');
 ?>
 <!-- HERO GAPURA PANCAWALUYA x INDUSTRI 5.0 -->
 <section class="hubin-hero">

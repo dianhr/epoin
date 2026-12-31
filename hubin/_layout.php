@@ -601,6 +601,13 @@ if (window.innerWidth >= 992 && localStorage.getItem('hubin_sb_mini') === '1') {
                 <div class="text-muted" style="font-size:0.73rem;">SMKN 1 Cikampek &bull; <?= hubin_tgl_indo($today) ?></div>
             </div>
         </div>
+        <?php
+            global $conn;
+            if (isset($conn) && $conn) {
+                require_once __DIR__ . '/../includes/pengumuman_kegiatan_db.php';
+                echo pengumuman_kegiatan_render_topbar_widget($conn, 'hubin', '../dashboard/pengumuman_kegiatan.php');
+            }
+        ?>
         <div class="d-flex align-items-center gap-2">
             <span class="badge rounded-pill d-none d-md-inline-flex align-items-center gap-1 px-3 py-2" style="background:#e0f2fe; color:#0369a1; border:1px solid #bae6fd;">
                 <i class="bi bi-cpu-fill"></i> Era Industri 5.0

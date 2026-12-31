@@ -49,8 +49,6 @@ $bkJsVer  = @filemtime(__DIR__ . '/../../assets/js/bk-dashboard.js') ?: time();
 <?php
 require_once __DIR__ . '/_layout.php';
 bk_render_shell_start('index.php', 'Dashboard Bimbingan & Konseling', ['saran_baru' => (int)($rekap_saran['baru'] ?? 0)]);
-require_once __DIR__ . '/../../includes/pengumuman_kegiatan_db.php';
-echo pengumuman_kegiatan_render_banner($conn, 'bk', '../pengumuman_kegiatan.php');
 ?>
     <!-- HERO PANCAWALUYA -->
     <section class="bk-hero">

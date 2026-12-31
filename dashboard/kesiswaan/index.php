@@ -587,6 +587,10 @@ $ksJsVer  = @filemtime(__DIR__ . '/../../assets/js/ks-dashboard.js') ?: time();
                     <div class="small text-muted d-none d-sm-block" style="font-size:0.74rem;">Dashboard Wakil Kepala Sekolah Kesiswaan &bull; SMKN 1 Cikampek</div>
                 </div>
             </div>
+            <?php
+                require_once __DIR__ . '/../../includes/pengumuman_kegiatan_db.php';
+                echo pengumuman_kegiatan_render_topbar_widget($conn, 'kesiswaan', '../pengumuman_kegiatan.php');
+            ?>
             <div class="d-flex align-items-center gap-2 flex-shrink-0">
                 <button type="button" class="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3" onclick="openModalKegiatan()">
                     <i class="bi bi-calendar-plus-fill me-1"></i><span class="d-none d-md-inline">Tambah Kegiatan</span>
@@ -598,10 +602,6 @@ $ksJsVer  = @filemtime(__DIR__ . '/../../assets/js/ks-dashboard.js') ?: time();
         </header>
 
         <main class="ks-wrap">
-            <?php
-                require_once __DIR__ . '/../../includes/pengumuman_kegiatan_db.php';
-                echo pengumuman_kegiatan_render_banner($conn, 'kesiswaan', '../pengumuman_kegiatan.php');
-            ?>
             <!-- HERO PANCAWALUYA -->
             <section class="ks-hero">
                 <div class="ks-hero-inner">

@@ -158,6 +158,13 @@ if (!function_exists('bk_render_shell_start')) {
                     <div class="small text-muted text-truncate" style="font-size:0.74rem;">SMKN 1 Cikampek &bull; Bimbingan &amp; Konseling</div>
                 </div>
             </div>
+            <?php
+                global $conn;
+                if (isset($conn) && $conn) {
+                    require_once __DIR__ . '/../../includes/pengumuman_kegiatan_db.php';
+                    echo pengumuman_kegiatan_render_topbar_widget($conn, 'bk', '../pengumuman_kegiatan.php');
+                }
+            ?>
             <div class="d-flex align-items-center gap-2">
                 <?php if ($isIndex): ?>
                 <button type="button" id="btnRefreshBkTab" class="btn btn-sm btn-outline-secondary rounded-pill px-3" title="Muat ulang tab aktif">

@@ -245,12 +245,13 @@ body.prp-body {
 @media (min-width: 992px) {
     body.prp-sb-collapsed .prp-sidebar { width: 76px; flex-basis: 76px; }
     body.prp-sb-collapsed .prp-main { margin-left: 76px; }
-    body.prp-sb-collapsed .prp-sb-brand { justify-content: center; padding: 14px 8px; }
+    body.prp-sb-collapsed .prp-sb-brand { flex-direction: column; justify-content: center; padding: 12px 8px; gap: 8px; }
     body.prp-sb-collapsed .prp-sb-brand-text,
     body.prp-sb-collapsed .prp-sb-logos img:first-child,
-    body.prp-sb-collapsed .prp-sb-collapse-btn,
     body.prp-sb-collapsed .prp-nav-label,
     body.prp-sb-collapsed .prp-nav-link span { display: none !important; }
+    body.prp-sb-collapsed .prp-sb-collapse-btn { width: 34px; height: 30px; }
+    body.prp-sb-collapsed .prp-sb-collapse-btn i { transform: rotate(180deg); }
     body.prp-sb-collapsed .prp-nav-link { justify-content: center; padding: 10px; }
 }
 

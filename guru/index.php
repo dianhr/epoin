@@ -208,6 +208,10 @@ $currentYear = date('Y');
                 <span class="welcome-role badge rounded-pill" style="background:#065f46; color:#fef3c7; font-size:11.5px;"><?= htmlspecialchars($role_string) ?></span>
             </div>
         </div>
+        <?php
+            require_once __DIR__ . '/../includes/pengumuman_kegiatan_db.php';
+            echo pengumuman_kegiatan_render_topbar_widget($conn, (($_SESSION['level'] ?? '') === 'walas' ? 'walas' : 'guru'), '');
+        ?>
         <div class="d-flex align-items-center gap-2">
             <span id="guruOnlineBadge" class="nav-online-badge" title="User aktif dalam 5 menit terakhir • Diperbarui <?= htmlspecialchars($guru_online_checked) ?>">
                 <span class="nav-online-dot" aria-hidden="true"></span>
@@ -232,10 +236,6 @@ $currentYear = date('Y');
         </div>
 
         <div class="flex-grow-1 d-flex flex-column" style="min-width:0;">
-            <?php
-                require_once __DIR__ . '/../includes/pengumuman_kegiatan_db.php';
-                echo pengumuman_kegiatan_render_banner($conn, (($_SESSION['level'] ?? '') === 'walas' ? 'walas' : 'guru'));
-            ?>
             <!-- HERO GAPURA PANCAWALUYA -->
             <section class="pw-hero">
                 <div class="pw-hero-inner d-flex flex-wrap justify-content-between align-items-center gap-3">

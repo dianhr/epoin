@@ -313,6 +313,10 @@ $br_abs_chart_payload = array_map(function ($r) {
                     <div class="small text-muted" style="font-size:0.75rem;">SMKN 1 Cikampek &bull; Tahun Ajaran <?= htmlspecialchars($tahun_aktif) ?></div>
                 </div>
             </div>
+            <?php
+                require_once __DIR__ . '/../../includes/pengumuman_kegiatan_db.php';
+                echo pengumuman_kegiatan_render_topbar_widget($conn, 'kurikulum', '../pengumuman_kegiatan.php');
+            ?>
             <div class="d-flex align-items-center gap-2">
                 <button type="button" id="btnKrRefreshTab" class="btn btn-sm btn-outline-secondary rounded-pill px-3" title="Muat ulang data tab aktif">
                     <i class="bi bi-arrow-clockwise me-1"></i><span class="d-none d-md-inline">Refresh</span>
@@ -324,10 +328,6 @@ $br_abs_chart_payload = array_map(function ($r) {
         </header>
 
         <main class="kr-wrap">
-            <?php
-                require_once __DIR__ . '/../../includes/pengumuman_kegiatan_db.php';
-                echo pengumuman_kegiatan_render_banner($conn, 'kurikulum', '../pengumuman_kegiatan.php');
-            ?>
             <section class="kr-hero no-print">
                 <div class="kr-hero-inner">
                     <div>

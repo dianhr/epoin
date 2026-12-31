@@ -1,7 +1,21 @@
         <?php
             require_once __DIR__ . '/../../../includes/pengumuman_kegiatan_db.php';
-            echo pengumuman_kegiatan_render_banner($conn, 'siswa', 'dashboard.php?menu=pengumuman', false, 'Lihat Semua');
+            $pkSiswaBar = pengumuman_kegiatan_get_active($conn, 'siswa');
+            if (!empty($pkSiswaBar)):
+                $pkF = $pkSiswaBar[0];
+                $pkM = pengumuman_kegiatan_countdown_meta($pkF['tanggal_kegiatan'], $pkF['tanggal_selesai'] ?? null);
         ?>
+        <a href="dashboard.php?menu=pengumuman" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;margin-bottom:14px;border-radius:999px;background:#fffbeb;border:1.5px solid #fcd34d;text-decoration:none;color:#0f172a;box-shadow:0 3px 10px rgba(217,119,6,0.08);">
+            <span style="display:flex;align-items:center;gap:8px;min-width:0;">
+                <span style="font-size:0.95rem;">&#128226;</span>
+                <span style="padding:2px 8px;border-radius:999px;font-size:0.68rem;font-weight:800;background:<?= htmlspecialchars($pkM['bg'], ENT_QUOTES, 'UTF-8') ?>;color:<?= htmlspecialchars($pkM['fg'], ENT_QUOTES, 'UTF-8') ?>;white-space:nowrap;"><?= htmlspecialchars($pkM['label'], ENT_QUOTES, 'UTF-8') ?></span>
+                <span style="font-weight:700;font-size:0.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><?= htmlspecialchars($pkF['judul'], ENT_QUOTES, 'UTF-8') ?></span>
+            </span>
+            <span style="font-size:0.75rem;font-weight:700;color:#b45309;white-space:nowrap;flex-shrink:0;">
+                <?= count($pkSiswaBar) > 1 ? '+' . (count($pkSiswaBar) - 1) . ' lainnya &rarr;' : 'Lihat &rarr;' ?>
+            </span>
+        </a>
+        <?php endif; ?>
         <!-- Banner Notifikasi Siaran Audio Realtime (Virtual Lab Bahasa LIVE) -->
         <div id="dashLabLiveBanner" style="margin-bottom:14px;<?= empty($lab_live_rooms_siswa) ? 'display:none;' : '' ?>">
             <?php if (!empty($lab_live_rooms_siswa)): $firstLive = $lab_live_rooms_siswa[0]; ?>

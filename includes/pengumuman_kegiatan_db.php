@@ -371,63 +371,123 @@ if (!function_exists('pengumuman_kegiatan_render_banner')) {
             : pengumuman_kegiatan_get_active($conn, $viewerRole);
         if (empty($items)) return '';
 
-        $subtitle = $includeUpcoming
-            ? 'Info kegiatan KBM, penggunaan ruangan khusus, &amp; agenda sekolah aktif &amp; terjadwal'
-            : 'Info kegiatan KBM, penggunaan ruangan khusus, &amp; agenda sekolah (H-2 s.d. Hari H)';
+        $html = '<div class="pk-banner-wrap" style="margin-bottom:14px; font-family:\'Plus Jakarta Sans\',\'Segoe UI\',system-ui,sans-serif;">';
+        $html .= '<div style="background:#fffdf5; border:1px solid #fde68a; border-left:4px solid #f59e0b; border-radius:14px; padding:11px 14px; box-shadow:0 4px 14px rgba(217,119,6,0.07);">';
 
-        $html = '<div class="pk-banner-wrap" style="margin-bottom:16px; font-family:\'Plus Jakarta Sans\',\'Segoe UI\',system-ui,sans-serif;">';
-        $html .= '<div style="background:linear-gradient(135deg,#fffbeb 0%,#ffffff 55%,#f0f9ff 100%); border:1.5px solid #fcd34d; border-radius:16px; padding:14px 16px; box-shadow:0 6px 20px rgba(217,119,6,0.10);">';
-        $html .= '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">';
-        $html .= '<div style="display:flex; align-items:center; gap:8px;">';
-        $html .= '<span style="display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:9px; background:#d97706; color:#fff; font-size:0.95rem;">&#128226;</span>';
-        $html .= '<div><div style="font-weight:800; font-size:0.95rem; color:#0f172a; line-height:1.2;">Pengumuman Kegiatan Sekolah (' . count($items) . ')</div>';
-        $html .= '<div style="font-size:0.75rem; color:#64748b;">' . $subtitle . '</div></div>';
+        // Header ringkas 1 baris
+        $html .= '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">';
+        $html .= '<div style="display:flex; align-items:center; gap:7px; min-width:0;">';
+        $html .= '<span style="font-size:0.95rem; line-height:1;">&#128226;</span>';
+        $html .= '<span style="font-weight:800; font-size:0.86rem; color:#92400e; letter-spacing:0.01em;">Pengumuman Kegiatan</span>';
+        $html .= '<span style="font-size:0.72rem; font-weight:800; background:#fef3c7; color:#b45309; padding:1px 8px; border-radius:999px;">' . count($items) . '</span>';
         $html .= '</div>';
         if ($manageUrl !== '') {
-            $html .= '<a href="' . htmlspecialchars($manageUrl, ENT_QUOTES, 'UTF-8') . '" style="font-size:0.76rem; font-weight:700; color:#b45309; background:#fef3c7; border:1px solid #fcd34d; border-radius:999px; padding:4px 12px; text-decoration:none;">' . htmlspecialchars($linkLabel, ENT_QUOTES, 'UTF-8') . ' &rarr;</a>';
+            $html .= '<a href="' . htmlspecialchars($manageUrl, ENT_QUOTES, 'UTF-8') . '" style="font-size:0.74rem; font-weight:700; color:#b45309; background:#fef3c7; border:1px solid #fcd34d; border-radius:999px; padding:3px 10px; text-decoration:none; white-space:nowrap;">' . htmlspecialchars($linkLabel, ENT_QUOTES, 'UTF-8') . ' &rarr;</a>';
         }
         $html .= '</div>';
 
-        $html .= '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:10px;">';
+        // Daftar item ringkas & rapi
+        $html .= '<div style="display:flex; flex-direction:column; gap:7px;">';
         foreach ($items as $it) {
             $meta = pengumuman_kegiatan_countdown_meta($it['tanggal_kegiatan'], $it['tanggal_selesai'] ?? null);
             $tglStr = date('d M Y', strtotime($it['tanggal_kegiatan']));
             if (!empty($it['tanggal_selesai']) && $it['tanggal_selesai'] !== $it['tanggal_kegiatan']) {
-                $tglStr .= ' s.d. ' . date('d M Y', strtotime($it['tanggal_selesai']));
+                $tglStr .= ' - ' . date('d M Y', strtotime($it['tanggal_selesai']));
             }
-            $jamStr = '';
+            $metaParts = [$tglStr];
             if (!empty($it['jam_mulai'])) {
                 $jamStr = substr((string)$it['jam_mulai'], 0, 5);
-                if (!empty($it['jam_selesai'])) $jamStr .= ' - ' . substr((string)$it['jam_selesai'], 0, 5);
-                $jamStr .= ' WIB';
+                if (!empty($it['jam_selesai'])) $jamStr .= '-' . substr((string)$it['jam_selesai'], 0, 5);
+                $metaParts[] = $jamStr . ' WIB';
             }
-
-            $html .= '<div style="background:#fff; border:1px solid #e2e8f0; border-left:4px solid ' . $meta['accent'] . '; border-radius:12px; padding:11px 13px;">';
-            $html .= '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; margin-bottom:5px;">';
-            $html .= '<span style="display:inline-block; padding:2px 9px; border-radius:999px; font-size:0.7rem; font-weight:800; background:' . $meta['bg'] . '; color:' . $meta['fg'] . ';">' . htmlspecialchars($meta['label']) . '</span>';
-            $html .= '<span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.7rem; font-weight:700; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe;">' . htmlspecialchars($it['kategori']) . '</span>';
-            $html .= '</div>';
-            $html .= '<div style="font-weight:800; font-size:0.9rem; color:#0f172a; line-height:1.3; margin-bottom:4px;">' . htmlspecialchars($it['judul']) . '</div>';
-            $html .= '<div style="font-size:0.76rem; color:#475569; margin-bottom:5px;">';
-            $html .= '<strong>' . htmlspecialchars($tglStr) . '</strong>' . ($jamStr !== '' ? ' &bull; ' . htmlspecialchars($jamStr) : '');
             if (!empty($it['lokasi_ruangan'])) {
-                $html .= ' &bull; Ruang: <strong>' . htmlspecialchars($it['lokasi_ruangan']) . '</strong>';
-            }
-            $html .= '</div>';
-            $html .= '<div style="font-size:0.8rem; color:#334155; line-height:1.45; white-space:pre-line;">' . htmlspecialchars($it['isi_pengumuman']) . '</div>';
-            if (!empty($it['lampiran_pdf'])) {
-                $pdfUrl = pengumuman_kegiatan_attachment_url($it['lampiran_pdf']);
-                $pdfName = !empty($it['lampiran_nama']) ? (string)$it['lampiran_nama'] : 'Dokumen Surat Pengumuman.pdf';
-                $html .= '<div style="margin-top:8px;">';
-                $html .= '<a href="' . htmlspecialchars($pdfUrl, ENT_QUOTES, 'UTF-8') . '" target="_blank" rel="noopener" style="display:inline-flex; align-items:center; gap:6px; padding:5px 11px; border-radius:999px; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; font-size:0.75rem; font-weight:700; text-decoration:none;">&#128196; Lihat Surat / PDF (' . htmlspecialchars($pdfName, ENT_QUOTES, 'UTF-8') . ')</a>';
-                $html .= '</div>';
+                $metaParts[] = (string)$it['lokasi_ruangan'];
             }
             if (!empty($it['penyelenggara'])) {
-                $html .= '<div style="font-size:0.72rem; color:#64748b; margin-top:5px;">Penyelenggara: <strong>' . htmlspecialchars($it['penyelenggara']) . '</strong></div>';
+                $metaParts[] = (string)$it['penyelenggara'];
+            }
+
+            $html .= '<div style="background:#ffffff; border:1px solid #e2e8f0; border-left:3px solid ' . $meta['accent'] . '; border-radius:10px; padding:9px 12px;">';
+            $html .= '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px;">';
+            $html .= '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0;">';
+            $html .= '<span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.68rem; font-weight:800; background:' . $meta['bg'] . '; color:' . $meta['fg'] . '; white-space:nowrap;">' . htmlspecialchars($meta['label']) . '</span>';
+            $html .= '<span style="font-weight:800; font-size:0.88rem; color:#0f172a;">' . htmlspecialchars($it['judul']) . '</span>';
+            $html .= '</div>';
+            $html .= '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:0.74rem; color:#64748b;">';
+            $html .= '<span>' . htmlspecialchars(implode(' • ', $metaParts)) . '</span>';
+            $html .= '<span style="padding:1px 8px; border-radius:999px; font-size:0.68rem; font-weight:700; background:#f1f5f9; color:#475569;">' . htmlspecialchars($it['kategori']) . '</span>';
+            $html .= '</div>';
+            $html .= '</div>';
+
+            $isiTrim = trim((string)($it['isi_pengumuman'] ?? ''));
+            $hasPdf  = !empty($it['lampiran_pdf']);
+            if ($isiTrim !== '' || $hasPdf) {
+                $html .= '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-top:5px;">';
+                if ($isiTrim !== '') {
+                    $html .= '<div style="font-size:0.8rem; color:#475569; line-height:1.45; white-space:pre-line; flex:1; min-width:200px;">' . htmlspecialchars($isiTrim) . '</div>';
+                }
+                if ($hasPdf) {
+                    $pdfUrl  = pengumuman_kegiatan_attachment_url($it['lampiran_pdf']);
+                    $pdfName = !empty($it['lampiran_nama']) ? (string)$it['lampiran_nama'] : 'Surat.pdf';
+                    $html .= '<a href="' . htmlspecialchars($pdfUrl, ENT_QUOTES, 'UTF-8') . '" target="_blank" rel="noopener" style="display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:999px; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; font-size:0.74rem; font-weight:700; text-decoration:none; white-space:nowrap;">&#128196; ' . htmlspecialchars($pdfName, ENT_QUOTES, 'UTF-8') . '</a>';
+                }
+                $html .= '</div>';
             }
             $html .= '</div>';
         }
         $html .= '</div></div></div>';
         return $html;
+    }
+}
+
+if (!function_exists('pengumuman_kegiatan_render_topbar_widget')) {
+    /**
+     * Render pill pengumuman ringkas sejajar di tengah header (topbar) + modal detail self-contained.
+     * Bekerja di semua dashboard (Bootstrap maupun non-Bootstrap) dan otomatis memindahkan modal ke document.body agar tidak terpotong stacking context topbar.
+     */
+    function pengumuman_kegiatan_render_topbar_widget($conn, $viewerRole = 'semua', $manageUrl = '', $linkLabel = 'Kelola Pengumuman')
+    {
+        $items = pengumuman_kegiatan_get_active($conn, $viewerRole);
+        $cnt = count($items);
+        if ($cnt <= 0) return '';
+
+        $first = $items[0];
+        $meta  = pengumuman_kegiatan_countdown_meta($first['tanggal_kegiatan'], $first['tanggal_selesai'] ?? null);
+        $tgl   = date('d M Y', strtotime($first['tanggal_kegiatan']));
+        $mid   = 'pkModal_' . preg_replace('/[^a-z0-9]/i', '', (string)$viewerRole) . '_' . substr(md5((string)$viewerRole . $manageUrl), 0, 5);
+        $bannerHtml = pengumuman_kegiatan_render_banner($conn, $viewerRole, '');
+
+        $openJs  = "var m=document.getElementById('{$mid}');if(m){if(m.parentNode!==document.body)document.body.appendChild(m);m.style.display='flex';}";
+        $closeJs = "var m=document.getElementById('{$mid}');if(m)m.style.display='none';";
+
+        // Pill tombol untuk Topbar (Desktop & Mobile)
+        $out  = '<button type="button" onclick="' . $openJs . '" title="Klik untuk melihat detail pengumuman kegiatan" ';
+        $out .= 'style="display:inline-flex;align-items:center;gap:7px;max-width:420px;min-width:0;padding:5px 12px;border-radius:999px;background:#fffbeb;border:1.5px solid #fcd34d;color:#0f172a;cursor:pointer;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',system-ui,sans-serif;box-shadow:0 2px 8px rgba(217,119,6,0.08);margin:0 auto;overflow:hidden;">';
+        $out .= '<span style="font-size:0.9rem;flex-shrink:0;line-height:1;">&#128226;</span>';
+        $out .= '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.66rem;font-weight:800;background:' . htmlspecialchars($meta['bg'], ENT_QUOTES, 'UTF-8') . ';color:' . htmlspecialchars($meta['fg'], ENT_QUOTES, 'UTF-8') . ';flex-shrink:0;white-space:nowrap;">' . htmlspecialchars($meta['label'], ENT_QUOTES, 'UTF-8') . '</span>';
+        $out .= '<span class="d-none d-lg-inline" style="font-weight:700;font-size:0.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;">' . htmlspecialchars($first['judul'], ENT_QUOTES, 'UTF-8') . '</span>';
+        $out .= '<span class="d-none d-xl-inline" style="font-size:0.72rem;color:#64748b;flex-shrink:0;white-space:nowrap;">' . htmlspecialchars($tgl, ENT_QUOTES, 'UTF-8') . '</span>';
+        if ($cnt > 1) {
+            $out .= '<span style="padding:1px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;background:#f59e0b;color:#fff;flex-shrink:0;">+' . ($cnt - 1) . '</span>';
+        }
+        $out .= '</button>';
+
+        // Modal detail self-contained (hidden by default)
+        $out .= '<div id="' . $mid . '" onclick="if(event.target===this){' . $closeJs . '}" ';
+        $out .= 'style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.55);backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:16px;font-family:\'Plus Jakarta Sans\',\'Segoe UI\',system-ui,sans-serif;">';
+        $out .= '<div style="background:#fff;border-radius:16px;max-width:740px;width:100%;max-height:86vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 56px rgba(15,23,42,0.35);">';
+        $out .= '<div style="background:linear-gradient(125deg,#043326,#065f46);color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;">';
+        $out .= '<div><div style="font-weight:800;font-size:0.98rem;">&#128226; Pengumuman Kegiatan (' . $cnt . ')</div><div style="font-size:0.74rem;opacity:0.8;">Pengumuman aktif H-2 s.d. Hari H</div></div>';
+        $out .= '<button type="button" onclick="' . $closeJs . '" style="border:0;background:rgba(255,255,255,0.16);color:#fff;width:32px;height:32px;border-radius:8px;font-size:1.1rem;cursor:pointer;line-height:1;">&times;</button>';
+        $out .= '</div>';
+        $out .= '<div style="padding:16px;overflow-y:auto;background:#f8fafc;">' . $bannerHtml . '</div>';
+        $out .= '<div style="padding:12px 18px;background:#fff;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;gap:8px;">';
+        if ($manageUrl !== '') {
+            $out .= '<a href="' . htmlspecialchars($manageUrl, ENT_QUOTES, 'UTF-8') . '" style="display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:#f59e0b;color:#111827;font-size:0.8rem;font-weight:700;text-decoration:none;">' . htmlspecialchars($linkLabel, ENT_QUOTES, 'UTF-8') . '</a>';
+        }
+        $out .= '<button type="button" onclick="' . $closeJs . '" style="border:1px solid #cbd5e1;background:#fff;color:#334155;padding:6px 14px;border-radius:999px;font-size:0.8rem;font-weight:600;cursor:pointer;">Tutup</button>';
+        $out .= '</div></div></div>';
+
+        return $out;
     }
 }
