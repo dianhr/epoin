@@ -185,7 +185,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'load_company') {
     if (!in_array($tingkat, ['X', 'XI', 'XII', 'ALL'], true)) $tingkat = 'XII';
     $id_jurusan  = (int)($_GET['id_jurusan'] ?? 0);
     $id_kelas    = (int)($_GET['id_kelas'] ?? 0);
-    $hanya_belum = (($_GET['hanya_belum'] ?? '1') === '1');
+    $hanya_belum = (($_GET['hanya_belum'] ?? '0') === '1');
 
     $pkl_map = [];
     if ($rPm = @$conn->query("
@@ -276,7 +276,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $action === 'load_company') {
                 $sid = (int)$r['id_siswa'];
                 $pklInfo = $pkl_map[$sid] ?? null;
                 $isMappedHere  = ($pklInfo !== null && $pklInfo['id_perusahaan'] === $id_perusahaan);
-                $isMappedOther = ($pklInfo !== null && $pklInfo['id_perusahaan'] !== $id_perusahaan);
+                $isMappedOther = ($pklInfo !== null && $pklInfo['id_perusahaan'] > 0 && $pklInfo['id_perusahaan'] !== $id_perusahaan);
 
                 if ($hanya_belum && $isMappedOther) {
                     continue;

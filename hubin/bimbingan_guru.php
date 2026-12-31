@@ -36,6 +36,30 @@ if (empty($_SESSION['csrf_bimbingan_guru'])) {
 }
 $csrf_bg = $_SESSION['csrf_bimbingan_guru'];
 
+// Helper: pastikan kolom data_pkl.id_guru mengizinkan NULL agar tidak bentrok dengan FK fk_data_pkl_guru saat reset bimbingan
+function hubin_ensure_data_pkl_guru_nullable(mysqli $conn): bool
+{
+    $col = null;
+    if ($res = @$conn->query("SHOW COLUMNS FROM data_pkl LIKE 'id_guru'")) {
+        $col = $res->fetch_assoc();
+    }
+    if (!$col) {
+        return false;
+    }
+    if (strtoupper((string)($col['Null'] ?? '')) === 'YES') {
+        return true;
+    }
+    $colType = trim((string)($col['Type'] ?? 'INT'));
+    if ($colType === '') {
+        $colType = 'INT';
+    }
+    try {
+        return (bool)$conn->query("ALTER TABLE data_pkl MODIFY COLUMN id_guru {$colType} NULL DEFAULT NULL");
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
 // ========== FITUR RESET DAFTAR BIMBINGAN GURU ==========
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_bimbingan_guru'])) {
     $postedCsrf = (string)($_POST['csrf_token'] ?? '');
@@ -54,29 +78,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_bimbingan_guru'
             $stNg->close();
         }
 
-        // Cek apakah kolom data_pkl.id_guru mengizinkan NULL
-        $allowNullGuru = false;
-        if ($colG = @$conn->query("SHOW COLUMNS FROM data_pkl LIKE 'id_guru'")) {
-            if ($cg = $colG->fetch_assoc()) {
-                $allowNullGuru = (strtoupper((string)($cg['Null'] ?? '')) === 'YES');
-            }
-        }
-
-        $sqlReset = $allowNullGuru
-            ? "UPDATE data_pkl SET id_guru = NULL WHERE id_guru = ?"
-            : "UPDATE data_pkl SET id_guru = 0 WHERE id_guru = ?";
-        $stReset = $conn->prepare($sqlReset);
-        if ($stReset) {
-            $stReset->bind_param('i', $reset_id_guru);
-            if ($stReset->execute()) {
-                $jmlReset = (int)$stReset->affected_rows;
-                $_SESSION['success_message'] = "Daftar bimbingan guru '{$nama_g_reset}' berhasil direset ({$jmlReset} siswa dilepas dari bimbingan, data penempatan DUDI siswa tetap aman).";
-            } else {
-                $_SESSION['error_message'] = "Gagal mereset daftar bimbingan: " . $stReset->error;
-            }
-            $stReset->close();
+        if (!hubin_ensure_data_pkl_guru_nullable($conn)) {
+            $_SESSION['error_message'] = "Gagal mengubah kolom data_pkl.id_guru menjadi nullable (dibutuhkan oleh relasi foreign key guru).";
         } else {
-            $_SESSION['error_message'] = "Gagal menyiapkan perintah reset: " . $conn->error;
+            try {
+                $stReset = $conn->prepare("UPDATE data_pkl SET id_guru = NULL WHERE id_guru = ?");
+                if ($stReset) {
+                    $stReset->bind_param('i', $reset_id_guru);
+                    if ($stReset->execute()) {
+                        $jmlReset = (int)$stReset->affected_rows;
+                        $_SESSION['success_message'] = "Daftar bimbingan guru '{$nama_g_reset}' berhasil direset ({$jmlReset} siswa dilepas dari bimbingan, data penempatan DUDI siswa tetap aman).";
+                    } else {
+                        $_SESSION['error_message'] = "Gagal mereset daftar bimbingan: " . $stReset->error;
+                    }
+                    $stReset->close();
+                } else {
+                    $_SESSION['error_message'] = "Gagal menyiapkan perintah reset: " . $conn->error;
+                }
+            } catch (Throwable $e) {
+                $_SESSION['error_message'] = "Gagal mereset daftar bimbingan: " . $e->getMessage();
+            }
         }
     }
     header("Location: bimbingan_guru.php#daftar-guru");
@@ -89,61 +110,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['bulk_reset_bimbingan_
     $bulkMode = (string)($_POST['bulk_reset_mode'] ?? 'selected');
     if (!hash_equals($csrf_bg, $postedCsrf)) {
         $_SESSION['error_message'] = "Token keamanan tidak valid. Silakan coba lagi.";
+    } elseif (!hubin_ensure_data_pkl_guru_nullable($conn)) {
+        $_SESSION['error_message'] = "Gagal mengubah kolom data_pkl.id_guru menjadi nullable (dibutuhkan oleh relasi foreign key guru).";
     } else {
-        // Cek apakah kolom data_pkl.id_guru mengizinkan NULL
-        $allowNullGuru = false;
-        if ($colG = @$conn->query("SHOW COLUMNS FROM data_pkl LIKE 'id_guru'")) {
-            if ($cg = $colG->fetch_assoc()) {
-                $allowNullGuru = (strtoupper((string)($cg['Null'] ?? '')) === 'YES');
-            }
-        }
-        $nullExpr = $allowNullGuru ? "NULL" : "0";
-
-        if ($bulkMode === 'all') {
-            $confirmWord = trim((string)($_POST['bulk_confirm_text'] ?? ''));
-            if (strtoupper($confirmWord) !== 'RESET SEMUA') {
-                $_SESSION['error_message'] = "Konfirmasi teks tidak sesuai. Ketik 'RESET SEMUA' untuk mereset seluruh bimbingan.";
-            } else {
-                $jmlGuruAktif = 0;
-                if ($rCnt = @$conn->query("SELECT COUNT(DISTINCT id_guru) AS jg FROM data_pkl WHERE id_guru IS NOT NULL AND id_guru > 0")) {
-                    $jmlGuruAktif = (int)($rCnt->fetch_assoc()['jg'] ?? 0);
-                }
-                if ($conn->query("UPDATE data_pkl SET id_guru = {$nullExpr} WHERE id_guru IS NOT NULL AND id_guru > 0")) {
-                    $jmlSiswaReset = (int)$conn->affected_rows;
-                    $_SESSION['success_message'] = "Bulk reset SEMUA bimbingan berhasil ({$jmlGuruAktif} guru pembimbing, {$jmlSiswaReset} siswa dilepas dari bimbingan; data penempatan DUDI siswa tetap aman).";
+        try {
+            if ($bulkMode === 'all') {
+                $confirmWord = trim((string)($_POST['bulk_confirm_text'] ?? ''));
+                if (strtoupper($confirmWord) !== 'RESET SEMUA') {
+                    $_SESSION['error_message'] = "Konfirmasi teks tidak sesuai. Ketik 'RESET SEMUA' untuk mereset seluruh bimbingan.";
                 } else {
-                    $_SESSION['error_message'] = "Gagal melakukan bulk reset semua bimbingan: " . $conn->error;
-                }
-            }
-        } else {
-            $rawIds = $_POST['guru_ids'] ?? [];
-            if (!is_array($rawIds)) {
-                $rawIds = [];
-            }
-            $guruIds = array_values(array_unique(array_filter(array_map('intval', $rawIds), function ($v) {
-                return $v > 0;
-            })));
-            if (empty($guruIds)) {
-                $_SESSION['error_message'] = "Tidak ada guru pembimbing yang dipilih untuk direset.";
-            } else {
-                $placeholders = implode(',', array_fill(0, count($guruIds), '?'));
-                $types = str_repeat('i', count($guruIds));
-                $sqlBulk = "UPDATE data_pkl SET id_guru = {$nullExpr} WHERE id_guru IN ({$placeholders})";
-                $stBulk = $conn->prepare($sqlBulk);
-                if ($stBulk) {
-                    $stBulk->bind_param($types, ...$guruIds);
-                    if ($stBulk->execute()) {
-                        $jmlSiswaReset = (int)$stBulk->affected_rows;
-                        $jmlGuruDipilih = count($guruIds);
-                        $_SESSION['success_message'] = "Bulk reset berhasil untuk {$jmlGuruDipilih} guru pembimbing ({$jmlSiswaReset} siswa dilepas dari bimbingan; data penempatan DUDI siswa tetap aman).";
-                    } else {
-                        $_SESSION['error_message'] = "Gagal melakukan bulk reset bimbingan: " . $stBulk->error;
+                    $jmlGuruAktif = 0;
+                    if ($rCnt = @$conn->query("SELECT COUNT(DISTINCT id_guru) AS jg FROM data_pkl WHERE id_guru IS NOT NULL AND id_guru > 0")) {
+                        $jmlGuruAktif = (int)($rCnt->fetch_assoc()['jg'] ?? 0);
                     }
-                    $stBulk->close();
+                    if ($conn->query("UPDATE data_pkl SET id_guru = NULL WHERE id_guru IS NOT NULL AND id_guru > 0")) {
+                        $jmlSiswaReset = (int)$conn->affected_rows;
+                        $_SESSION['success_message'] = "Bulk reset SEMUA bimbingan berhasil ({$jmlGuruAktif} guru pembimbing, {$jmlSiswaReset} siswa dilepas dari bimbingan; data penempatan DUDI siswa tetap aman).";
+                    } else {
+                        $_SESSION['error_message'] = "Gagal melakukan bulk reset semua bimbingan: " . $conn->error;
+                    }
+                }
+            } else {
+                $rawIds = $_POST['guru_ids'] ?? [];
+                if (!is_array($rawIds)) {
+                    $rawIds = [];
+                }
+                $guruIds = array_values(array_unique(array_filter(array_map('intval', $rawIds), function ($v) {
+                    return $v > 0;
+                })));
+                if (empty($guruIds)) {
+                    $_SESSION['error_message'] = "Tidak ada guru pembimbing yang dipilih untuk direset.";
                 } else {
-                    $_SESSION['error_message'] = "Gagal menyiapkan perintah bulk reset: " . $conn->error;
+                    $placeholders = implode(',', array_fill(0, count($guruIds), '?'));
+                    $types = str_repeat('i', count($guruIds));
+                    $sqlBulk = "UPDATE data_pkl SET id_guru = NULL WHERE id_guru IN ({$placeholders})";
+                    $stBulk = $conn->prepare($sqlBulk);
+                    if ($stBulk) {
+                        $stBulk->bind_param($types, ...$guruIds);
+                        if ($stBulk->execute()) {
+                            $jmlSiswaReset = (int)$stBulk->affected_rows;
+                            $jmlGuruDipilih = count($guruIds);
+                            $_SESSION['success_message'] = "Bulk reset berhasil untuk {$jmlGuruDipilih} guru pembimbing ({$jmlSiswaReset} siswa dilepas dari bimbingan; data penempatan DUDI siswa tetap aman).";
+                        } else {
+                            $_SESSION['error_message'] = "Gagal melakukan bulk reset bimbingan: " . $stBulk->error;
+                        }
+                        $stBulk->close();
+                    } else {
+                        $_SESSION['error_message'] = "Gagal menyiapkan perintah bulk reset: " . $conn->error;
+                    }
                 }
             }
+        } catch (Throwable $e) {
+            $_SESSION['error_message'] = "Gagal melakukan bulk reset bimbingan: " . $e->getMessage();
         }
     }
     header("Location: bimbingan_guru.php#daftar-guru");

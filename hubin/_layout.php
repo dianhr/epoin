@@ -35,6 +35,8 @@ function hubin_render_layout_start(string $pageTitle = 'Dashboard Hubin', string
     $sb_cnt_pencari = 0;
     $sb_cnt_alumni  = 0;
     $sb_cnt_saran   = 0;
+    $sb_cnt_absen_today = 0;
+    $sb_cnt_lap_pkl = 0;
     if (isset($GLOBALS['conn']) && $GLOBALS['conn'] instanceof mysqli) {
         $cDb = $GLOBALS['conn'];
         if ($r1 = @$cDb->query("SELECT COUNT(*) AS c FROM data_pkl")) {
@@ -51,6 +53,12 @@ function hubin_render_layout_start(string $pageTitle = 'Dashboard Hubin', string
         }
         if ($r5 = @$cDb->query("SELECT COUNT(*) AS c FROM tracer_alumni")) {
             $sb_cnt_alumni = (int)($r5->fetch_assoc()['c'] ?? 0);
+        }
+        if ($r6 = @$cDb->query("SELECT COUNT(*) AS c FROM pkl_absensi WHERE tanggal = '" . $cDb->real_escape_string($today) . "'")) {
+            $sb_cnt_absen_today = (int)($r6->fetch_assoc()['c'] ?? 0);
+        }
+        if ($r7 = @$cDb->query("SELECT COUNT(*) AS c FROM pkl_laporan")) {
+            $sb_cnt_lap_pkl = (int)($r7->fetch_assoc()['c'] ?? 0);
         }
         require_once __DIR__ . '/../includes/bk_kotak_saran_db.php';
         bk_kotak_saran_ensure_tables($cDb);
@@ -72,6 +80,14 @@ function hubin_render_layout_start(string $pageTitle = 'Dashboard Hubin', string
                 ['file' => 'kotak_saran.php',     'label' => 'Kotak Saran Siswa',       'icon' => 'bi-chat-heart-fill',      'badge' => $sb_cnt_saran > 0 ? (string)$sb_cnt_saran : ''],
                 ['file' => '../dashboard/pra_arkas/index.php', 'label' => 'Pra-ARKAS (Anggaran)', 'icon' => 'bi-calculator-fill', 'badge' => ''],
                 ['file' => '../dashboard/pengumuman_kegiatan.php', 'label' => 'Pengumuman Kegiatan', 'icon' => 'bi-megaphone-fill', 'badge' => ''],
+            ],
+        ],
+        'laporan_pkl' => [
+            'label' => 'Laporan PKL',
+            'icon'  => 'bi-clipboard2-data-fill',
+            'items' => [
+                ['file' => 'laporan_kehadiran_pkl.php', 'label' => 'Resume Kehadiran (GPS & Selfie)', 'icon' => 'bi-geo-alt-fill',     'badge' => $sb_cnt_absen_today > 0 ? (string)$sb_cnt_absen_today : ''],
+                ['file' => 'laporan_jurnal_pkl.php',    'label' => 'Resume Jurnal, Foto & Laporan',   'icon' => 'bi-journal-richtext', 'badge' => $sb_cnt_lap_pkl > 0 ? (string)$sb_cnt_lap_pkl : ''],
             ],
         ],
         'bkk' => [

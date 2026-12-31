@@ -146,7 +146,7 @@ hubin_render_layout_start('Mapping Perusahaan', 'mapping_perusahaan.php', $extra
                             <div class="d-flex flex-wrap align-items-center gap-2">
                                 <input type="search" id="mpSearchStudent" class="form-control form-control-sm rounded-pill px-3" style="width: 210px;" placeholder="Cari nama / NIS / kelas...">
                                 <div class="form-check form-switch mb-0 small">
-                                    <input class="form-check-input" type="checkbox" id="mpFilterHanyaBelum" checked>
+                                    <input class="form-check-input" type="checkbox" id="mpFilterHanyaBelum">
                                     <label class="form-check-label text-muted" for="mpFilterHanyaBelum">Sembunyikan siswa PT lain</label>
                                 </div>
                             </div>
