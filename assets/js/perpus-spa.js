@@ -9,11 +9,13 @@
     const backdrop  = document.getElementById('prpBackdrop');
     const topTitle  = document.getElementById('prpTopbarTitle');
     const badgeAkt  = document.getElementById('prpBadgeAktif');
+    const badgeFlip = document.getElementById('prpBadgeFlipPending');
     const toastWrap = document.getElementById('prpToastWrap');
 
     const TAB_TITLES = {
         beranda: 'Beranda — Portal Perpustakaan Digital',
         buku: 'Katalog Buku Perpustakaan',
+        flipbook: 'e-Book & Flipbook Digital',
         peminjaman: 'Data Peminjaman Buku',
         pengembalian: 'Pengembalian Cepat (1-Klik)',
         laporan: 'Laporan Sirkulasi Perpustakaan',
@@ -53,11 +55,16 @@
 
     function syncStatsFromDOM() {
         const view = container ? container.querySelector('.prp-tab-view') : null;
-        if (!view || !badgeAkt) return;
-        if (typeof view.dataset.aktif !== 'undefined') {
+        if (!view) return;
+        if (badgeAkt && typeof view.dataset.aktif !== 'undefined') {
             const n = parseInt(view.dataset.aktif, 10) || 0;
             badgeAkt.textContent = n;
             badgeAkt.classList.toggle('d-none', n <= 0);
+        }
+        if (badgeFlip && typeof view.dataset.flipPending !== 'undefined') {
+            const p = parseInt(view.dataset.flipPending, 10) || 0;
+            badgeFlip.textContent = p;
+            badgeFlip.classList.toggle('d-none', p <= 0);
         }
     }
 
@@ -116,6 +123,21 @@
                 });
             });
         }
+
+        // 5. Tab Flipbook search & status filter
+        const sFlip = document.getElementById('prpSearchFlip');
+        const fFlip = document.getElementById('prpFilterFlipStatus');
+        const applyFlipFilter = () => {
+            const q = (sFlip ? sFlip.value : '').trim().toLowerCase();
+            const st = fFlip ? fFlip.value : '';
+            document.querySelectorAll('.prp-flip-item').forEach((el) => {
+                const matchQ = !q || (el.dataset.search || '').includes(q);
+                const matchS = !st || (el.dataset.status || '') === st;
+                el.style.display = (matchQ && matchS) ? '' : 'none';
+            });
+        };
+        if (sFlip) sFlip.addEventListener('input', applyFlipFilter);
+        if (fFlip) fFlip.addEventListener('change', applyFlipFilter);
     }
 
     async function loadTab(tab, pushHistory = true, extraParams = {}) {
@@ -299,6 +321,62 @@
         }
     }
 
+    // --- Flipbook Actions ---
+    function openModalFlipbook() {
+        const modalEl = document.getElementById('modalFlipbook');
+        const form    = document.getElementById('formFlipbook');
+        if (!modalEl || !form) return;
+        form.reset();
+        document.getElementById('fb_cover_data').value = '';
+        document.getElementById('fb_jml_hal').value = '0';
+        const prev = document.getElementById('fbCoverPreviewBox');
+        if (prev) prev.innerHTML = '<span class="small text-muted text-center px-2"><i class="bi bi-file-earmark-pdf fs-2 d-block mb-1 opacity-50"></i>Pilih PDF</span>';
+        const info = document.getElementById('fbPdfMetaInfo');
+        if (info) info.textContent = 'Cover halaman 1 & jumlah halaman akan dideteksi otomatis.';
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+
+    async function approveFlipbook(id, judul) {
+        if (!confirm('Setujui & tayangkan Flipbook "' + judul + '" di ePerpus siswa?')) return;
+        const fd = new FormData();
+        fd.append('id', id);
+        const res = await postApi('approve_flipbook', fd);
+        if (res.ok) {
+            showToast(res.message || 'Flipbook disetujui.');
+            loadTab('flipbook', false);
+        } else {
+            showToast(res.error || 'Gagal menyetujui flipbook.', false);
+        }
+    }
+
+    async function rejectFlipbook(id, judul) {
+        const catatan = prompt('Masukkan alasan / catatan revisi untuk guru ("' + judul + '"):', 'Mohon lengkapi judul/halaman PDF.');
+        if (catatan === null) return;
+        const fd = new FormData();
+        fd.append('id', id);
+        fd.append('catatan', catatan.trim() || 'Perlu revisi oleh guru.');
+        const res = await postApi('reject_flipbook', fd);
+        if (res.ok) {
+            showToast(res.message || 'Flipbook ditolak.');
+            loadTab('flipbook', false);
+        } else {
+            showToast(res.error || 'Gagal menolak flipbook.', false);
+        }
+    }
+
+    async function deleteFlipbook(id, judul) {
+        if (!confirm('Hapus permanen Flipbook "' + judul + '"?')) return;
+        const fd = new FormData();
+        fd.append('id', id);
+        const res = await postApi('delete_flipbook', fd);
+        if (res.ok) {
+            showToast(res.message || 'Flipbook dihapus.');
+            loadTab('flipbook', false);
+        } else {
+            showToast(res.error || 'Gagal menghapus flipbook.', false);
+        }
+    }
+
     // --- Init Global Listeners ---
     document.addEventListener('DOMContentLoaded', () => {
         bindTabEvents();
@@ -457,6 +535,56 @@
                 }
             });
         }
+        // Form Flipbook: auto-cover halaman 1 PDF via PDF.js + submit
+        const inpPdf = document.getElementById('fb_file_pdf');
+        if (inpPdf) {
+            inpPdf.addEventListener('change', async () => {
+                const file = inpPdf.files && inpPdf.files[0];
+                if (!file || typeof pdfjsLib === 'undefined') return;
+                const info = document.getElementById('fbPdfMetaInfo');
+                const prev = document.getElementById('fbCoverPreviewBox');
+                if (info) info.textContent = 'Membaca halaman 1 PDF untuk cover otomatis...';
+                try {
+                    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                    const arrBuf = await file.arrayBuffer();
+                    const pdf = await pdfjsLib.getDocument({ data: arrBuf }).promise;
+                    document.getElementById('fb_jml_hal').value = pdf.numPages;
+                    const page = await pdf.getPage(1);
+                    const vp = page.getViewport({ scale: 0.6 });
+                    const canvas = document.createElement('canvas');
+                    canvas.width = vp.width;
+                    canvas.height = vp.height;
+                    await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+                    document.getElementById('fb_cover_data').value = dataUrl;
+                    if (prev) prev.innerHTML = '<img src="' + dataUrl + '" style="width:100%;height:100%;object-fit:cover;">';
+                    if (info) info.textContent = 'Terdeteksi ' + pdf.numPages + ' halaman • Cover otomatis siap!';
+                } catch (e) {
+                    if (info) info.textContent = 'PDF siap diupload (cover otomatis tidak tersedia).';
+                }
+            });
+        }
+
+        const formFlip = document.getElementById('formFlipbook');
+        if (formFlip) {
+            formFlip.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('btnSaveFlipbook');
+                if (btn) btn.disabled = true;
+                try {
+                    const res = await postApi('save_flipbook', new FormData(formFlip));
+                    if (res.ok) {
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalFlipbook')).hide();
+                        showToast(res.message || 'Flipbook dipublikasikan.');
+                        loadTab('flipbook', false);
+                    } else {
+                        showToast(res.error || 'Gagal mengunggah flipbook.', false);
+                    }
+                } finally {
+                    if (btn) btn.disabled = false;
+                }
+            });
+        }
     });
 
     window.prpApp = {
@@ -465,9 +593,13 @@
         openModalBuku,
         openModalPinjam,
         openModalPustakawan,
+        openModalFlipbook,
         deleteBuku,
         kembalikanBuku,
         deletePinjam,
-        deletePustakawan
+        deletePustakawan,
+        approveFlipbook,
+        rejectFlipbook,
+        deleteFlipbook
     };
 })();

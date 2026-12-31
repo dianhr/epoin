@@ -119,6 +119,72 @@
     </div>
 </div>
 
+<!-- Modal Upload Flipbook Digital -->
+<div class="modal fade" id="modalFlipbook" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <form id="formFlipbook" class="modal-content border-0 shadow-lg rounded-4" enctype="multipart/form-data">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold"><i class="bi bi-cloud-upload-fill text-emerald me-2"></i>Upload Flipbook Digital (PDF)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" name="cover_data" id="fb_cover_data" value="">
+                <input type="hidden" name="jumlah_halaman" id="fb_jml_hal" value="0">
+                <div class="row g-3">
+                    <div class="col-12 col-md-8">
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Judul Flipbook <span class="text-danger">*</span></label>
+                            <input type="text" name="judul" id="fb_judul" class="form-control" required placeholder="Contoh: Modul Pemrograman Web Kelas XI">
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Kategori / Mapel</label>
+                                <select name="kategori" id="fb_kategori" class="form-select">
+                                    <option value="Modul Ajar">Modul Ajar</option>
+                                    <option value="Buku Pelajaran">Buku Pelajaran</option>
+                                    <option value="Literasi &amp; Fiksi">Literasi &amp; Fiksi</option>
+                                    <option value="Panduan PKL / Praktik">Panduan PKL / Praktik</option>
+                                    <option value="Majalah Sekolah">Majalah Sekolah</option>
+                                    <option value="Umum">Umum</option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Penulis / Pengarang</label>
+                                <input type="text" name="pengarang" id="fb_pengarang" class="form-control" value="<?= prp_h($prp_nama_user) ?>">
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">File PDF (Maks. 25 MB) <span class="text-danger">*</span></label>
+                            <input type="file" name="file_pdf" id="fb_file_pdf" class="form-control" accept="application/pdf,.pdf" required>
+                            <div class="form-text" id="fbPdfMetaInfo">Cover halaman 1 &amp; jumlah halaman akan dideteksi otomatis.</div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Deskripsi Singkat (Opsional)</label>
+                            <textarea name="deskripsi" id="fb_deskripsi" class="form-control" rows="2" placeholder="Ringkasan isi buku/modul..."></textarea>
+                        </div>
+                        <div class="form-check mt-2">
+                            <input class="form-check-input" type="checkbox" name="allow_download" value="1" id="fb_allow_dl">
+                            <label class="form-check-label small" for="fb_allow_dl">Izinkan siswa mengunduh file PDF asli</label>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-4 d-flex flex-column align-items-center justify-content-center">
+                        <div class="small fw-semibold text-muted mb-2">Preview Cover (Hal 1)</div>
+                        <div id="fbCoverPreviewBox" class="border rounded-3 d-flex align-items-center justify-content-center bg-light overflow-hidden" style="width:150px;height:210px;">
+                            <span class="small text-muted text-center px-2"><i class="bi bi-file-earmark-pdf fs-2 d-block mb-1 opacity-50"></i>Pilih PDF</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-emerald rounded-pill px-4 fw-semibold" id="btnSaveFlipbook">
+                    <i class="bi bi-check2-circle me-1"></i>Publikasikan Flipbook
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <?php if ($prp_is_admin): ?>
 <!-- Modal Tambah / Edit Pustakawan -->
 <div class="modal fade" id="modalPustakawan" tabindex="-1" aria-hidden="true">

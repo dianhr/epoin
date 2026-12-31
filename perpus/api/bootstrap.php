@@ -8,6 +8,7 @@ if (session_status() === PHP_SESSION_NONE) {
 date_default_timezone_set('Asia/Jakarta');
 
 require_once __DIR__ . '/../../config/koneksi.php';
+require_once __DIR__ . '/../../includes/flipbook_db.php';
 
 // Kumpulkan semua role aktif user dari sistem 1-login E-Poin
 $sess_level = strtolower(trim((string)($_SESSION['level'] ?? '')));
@@ -134,8 +135,9 @@ if (!function_exists('prp_ensure_tables')) {
 }
 
 prp_ensure_tables($conn);
+flipbook_ensure_table($conn);
 
-$allowed_prp_tabs = ['beranda', 'buku', 'peminjaman', 'pengembalian', 'laporan'];
+$allowed_prp_tabs = ['beranda', 'buku', 'flipbook', 'peminjaman', 'pengembalian', 'laporan'];
 if ($prp_is_admin) {
     $allowed_prp_tabs[] = 'pustakawan';
 }

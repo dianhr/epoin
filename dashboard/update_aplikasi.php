@@ -44,7 +44,8 @@ function upd_run_git(string $args): array
     if (!upd_can_exec()) {
         return ['code' => -1, 'out' => 'Fungsi proc_open dinonaktifkan di konfigurasi PHP server ini.'];
     }
-    $cmd = 'git ' . $args . ' 2>&1';
+    $safeDir = str_replace('\\', '/', (string)UPD_ROOT_DIR);
+    $cmd = 'git -c safe.directory=' . escapeshellarg($safeDir) . ' ' . $args . ' 2>&1';
     $descriptors = [
         0 => ['pipe', 'r'],
         1 => ['pipe', 'w'],
@@ -371,21 +372,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_GET['api'])) {
 $local_branch  = '-';
 $local_commit  = '-';
 $local_date    = '-';
-$local_msg     = '-';
+$local_msg     = 'Repositori Git belum memiliki commit (jalankan fetch & reset ke origin/' . UPD_GITHUB_BRANCH . ').';
 $local_history = [];
 if ($has_git_bin && $has_git_dir) {
-    $local_branch = trim(upd_run_git('rev-parse --abbrev-ref HEAD')['out']);
-    $local_commit = trim(upd_run_git('rev-parse --short HEAD')['out']);
-    $local_date   = trim(upd_run_git('log -1 --pretty=format:"%ad" --date=format:"%d %b %Y %H:%M"')['out']);
-    $local_msg    = trim(upd_run_git('log -1 --pretty=format:"%s"')['out']);
-    $histRaw      = upd_run_git('log -n 8 --pretty=format:"%h||%ad||%s" --date=format:"%d %b %Y %H:%M"')['out'];
-    if ($histRaw !== '') {
-        foreach (explode("\n", $histRaw) as $line) {
-            $parts = explode('||', $line, 3);
-            if (count($parts) === 3) {
-                $local_history[] = ['sha' => $parts[0], 'date' => $parts[1], 'msg' => $parts[2]];
+    $headCheck = upd_run_git('rev-parse --verify HEAD');
+    if ($headCheck['code'] === 0) {
+        $local_branch = trim(upd_run_git('rev-parse --abbrev-ref HEAD')['out']);
+        $local_commit = trim(upd_run_git('rev-parse --short HEAD')['out']);
+        $local_date   = trim(upd_run_git('log -1 --pretty=format:"%ad" --date=format:"%d %b %Y %H:%M"')['out']);
+        $local_msg    = trim(upd_run_git('log -1 --pretty=format:"%s"')['out']);
+        $histRaw      = upd_run_git('log -n 8 --pretty=format:"%h||%ad||%s" --date=format:"%d %b %Y %H:%M"')['out'];
+        if ($histRaw !== '') {
+            foreach (explode("\n", $histRaw) as $line) {
+                $parts = explode('||', $line, 3);
+                if (count($parts) === 3) {
+                    $local_history[] = ['sha' => $parts[0], 'date' => $parts[1], 'msg' => $parts[2]];
+                }
             }
         }
+    } else {
+        $local_branch = 'belum sinkron';
     }
 }
 ?>

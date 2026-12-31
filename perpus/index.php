@@ -17,6 +17,7 @@ require __DIR__ . '/api/data_loader.php';
 $tab_titles = [
     'beranda'      => 'Beranda — Portal Perpustakaan Digital',
     'buku'         => 'Katalog Buku Perpustakaan',
+    'flipbook'     => 'e-Book & Flipbook Digital',
     'peminjaman'   => 'Data Peminjaman Buku',
     'pengembalian' => 'Pengembalian Cepat (1-Klik)',
     'laporan'      => 'Laporan Sirkulasi Perpustakaan',
@@ -70,6 +71,12 @@ $jsVer  = @filemtime(__DIR__ . '/../assets/js/perpus-spa.js') ?: time();
             <button type="button" class="prp-nav-link <?= $active_tab === 'buku' ? 'active' : '' ?>" data-tab="buku" title="Katalog Buku">
                 <i class="bi bi-journal-bookmark-fill"></i><span>Katalog Buku</span>
                 <span class="sb-badge"><?= (int)$prp_stat['total_judul'] ?></span>
+            </button>
+            <button type="button" class="prp-nav-link <?= $active_tab === 'flipbook' ? 'active' : '' ?>" data-tab="flipbook" title="e-Book & Flipbook">
+                <i class="bi bi-journal-richtext"></i><span>Flipbook Digital</span>
+                <span id="prpBadgeFlipPending" class="sb-badge <?= (int)$prp_stat['flipbook_pending'] <= 0 ? 'd-none' : '' ?>" style="background:#ef4444;" title="Menunggu persetujuan pustakawan">
+                    <?= (int)$prp_stat['flipbook_pending'] ?>
+                </span>
             </button>
 
             <div class="prp-nav-label">Sirkulasi</div>
@@ -165,6 +172,7 @@ $jsVer  = @filemtime(__DIR__ . '/../assets/js/perpus-spa.js') ?: time();
 
 <script>window.PRP_INIT_TAB = <?= json_encode($active_tab) ?>;</script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="../assets/js/perpus-spa.js?v=<?= $jsVer ?>"></script>
 </body>
 </html>

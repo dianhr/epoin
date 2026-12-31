@@ -51,6 +51,14 @@ if (($chkB = @$conn->query("SHOW TABLES LIKE 'buku'")) && $chkB->num_rows > 0) {
         }
     }
 }
+
+// Ambil koleksi Flipbook Digital yang sudah di-approve pustakawan
+$ep_flipbooks = [];
+if (($chkFb = @$conn->query("SHOW TABLES LIKE 'perpus_flipbook'")) && $chkFb->num_rows > 0) {
+    if ($resFb = @$conn->query("SELECT id, judul, kategori, pengarang, created_by_name, cover, jumlah_halaman, views FROM perpus_flipbook WHERE status = 'approved' ORDER BY id DESC")) {
+        while ($f = $resFb->fetch_assoc()) $ep_flipbooks[] = $f;
+    }
+}
 ?>
 <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
     <a href="dashboard.php" style="display:inline-flex; align-items:center; gap:6px; padding:8px 16px; border-radius:999px; background:#fff; color:#0b6e63; border:1.5px solid #0b6e63; font-weight:700; font-size:0.86rem; text-decoration:none; box-shadow:0 2px 8px rgba(11,110,99,0.08);">
@@ -127,6 +135,70 @@ if (($chkB = @$conn->query("SHOW TABLES LIKE 'buku'")) && $chkB->num_rows > 0) {
                     <i class="bi bi-calendar-event" style="color:#059669;"></i> Pinjam: <strong><?= htmlspecialchars($pj['tanggal_pinjam'], ENT_QUOTES, 'UTF-8') ?></strong><br>
                     <i class="bi bi-calendar-check" style="color:<?= $isTelat ? '#dc2626' : '#0284c7' ?>;"></i> <?= $isAktif ? 'Batas Kembali' : 'Dikembalikan' ?>:
                     <strong style="color:<?= $isTelat ? '#dc2626' : '#0f172a' ?>;"><?= htmlspecialchars($pj['tanggal_kembali'] ?: '-', ENT_QUOTES, 'UTF-8') ?></strong>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+</div>
+
+<!-- Bagian 1b: Rak Flipbook & Modul Digital (Approved) -->
+<div style="background:#fff; border-radius:16px; padding:20px; box-shadow:0 8px 24px rgba(15,39,40,0.07); margin-bottom:20px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+        <div>
+            <h3 style="margin:0; font-size:1.05rem; font-weight:800; color:#0f172a;">
+                <i class="bi bi-journal-richtext" style="color:#d97706;"></i> Rak Flipbook &amp; Modul Digital
+            </h3>
+            <div style="font-size:0.8rem; color:#64748b;"><?= count($ep_flipbooks) ?> e-Book &amp; modul interaktif siap dibaca langsung</div>
+        </div>
+        <?php if (!empty($ep_flipbooks)): ?>
+            <input type="text" id="epSearchFlip" placeholder="Cari judul flipbook, kategori, guru..." style="width:100%; max-width:280px; padding:8px 12px; border:1.5px solid #cbd5e1; border-radius:10px; font-size:0.85rem; outline:none;">
+        <?php endif; ?>
+    </div>
+
+    <?php if (empty($ep_flipbooks)): ?>
+        <div style="text-align:center; padding:22px 12px; color:#64748b; background:#f8fafc; border-radius:12px; border:1px dashed #cbd5e1;">
+            <i class="bi bi-book-half" style="font-size:1.9rem; opacity:0.55; display:block; margin-bottom:6px;"></i>
+            <div style="font-weight:700; color:#334155;">Belum ada Flipbook Digital yang tayang</div>
+            <div style="font-size:0.83rem; margin-top:2px;">Modul ajar &amp; bacaan digital dari guru/pustakawan akan muncul di sini setelah disetujui.</div>
+        </div>
+    <?php else: ?>
+        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:12px;">
+            <?php foreach ($ep_flipbooks as $fb):
+                $cvFile = trim((string)($fb['cover'] ?? ''));
+                $cvPath = __DIR__ . '/../../../perpus/uploads/flipbook_covers/' . basename($cvFile);
+                $cvUrl  = ($cvFile !== '' && is_file($cvPath)) ? '../../perpus/uploads/flipbook_covers/' . rawurlencode(basename($cvFile)) : '';
+                $fKey   = strtolower(($fb['judul'] ?? '') . ' ' . ($fb['kategori'] ?? '') . ' ' . ($fb['pengarang'] ?? '') . ' ' . ($fb['created_by_name'] ?? ''));
+            ?>
+            <div class="ep-flip-card" data-search="<?= htmlspecialchars($fKey, ENT_QUOTES, 'UTF-8') ?>" style="display:flex; gap:12px; padding:12px; border:1px solid #e2e8f0; border-radius:14px; background:#fff; box-shadow:0 2px 8px rgba(15,23,42,0.03); min-width:0;">
+                <div style="flex-shrink:0;">
+                    <?php if ($cvUrl !== ''): ?>
+                        <img src="<?= htmlspecialchars($cvUrl, ENT_QUOTES, 'UTF-8') ?>" alt="Cover" style="width:58px; height:80px; object-fit:cover; border-radius:8px; border:1px solid #e2e8f0;">
+                    <?php else: ?>
+                        <div style="width:58px; height:80px; border-radius:8px; background:#fef3c7; color:#d97706; display:flex; align-items:center; justify-content:center; font-size:1.4rem; border:1px solid #fde68a;">
+                            <i class="bi bi-journal-richtext"></i>
+                        </div>
+                    <?php endif; ?>
+                </div>
+                <div style="min-width:0; flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+                    <div>
+                        <span style="display:inline-block; padding:2px 8px; border-radius:999px; font-size:0.68rem; font-weight:700; background:#fef3c7; color:#b45309; margin-bottom:4px;">
+                            <?= htmlspecialchars($fb['kategori'], ENT_QUOTES, 'UTF-8') ?>
+                        </span>
+                        <div style="font-weight:800; font-size:0.9rem; color:#0f172a; line-height:1.3; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">
+                            <?= htmlspecialchars($fb['judul'], ENT_QUOTES, 'UTF-8') ?>
+                        </div>
+                        <div style="font-size:0.76rem; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;">
+                            <?= htmlspecialchars($fb['pengarang'] ?: $fb['created_by_name'], ENT_QUOTES, 'UTF-8') ?>
+                            <?= (int)$fb['jumlah_halaman'] > 0 ? ' &bull; ' . (int)$fb['jumlah_halaman'] . ' hal' : '' ?>
+                        </div>
+                    </div>
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:8px;">
+                        <span style="font-size:0.72rem; color:#64748b;"><i class="bi bi-eye"></i> <?= number_format((int)$fb['views']) ?></span>
+                        <a href="../../perpus/baca.php?id=<?= (int)$fb['id'] ?>" target="_blank" style="display:inline-flex; align-items:center; gap:5px; padding:5px 12px; border-radius:999px; background:#065f46; color:#fff; font-size:0.76rem; font-weight:700; text-decoration:none;">
+                            <i class="bi bi-book-half"></i> Baca 3D
+                        </a>
+                    </div>
                 </div>
             </div>
             <?php endforeach; ?>
@@ -219,5 +291,15 @@ if (($chkB = @$conn->query("SHOW TABLES LIKE 'buku'")) && $chkB->num_rows > 0) {
     }
     if (inp) inp.addEventListener('input', applyFilter);
     if (sel) sel.addEventListener('change', applyFilter);
+
+    var inpFlip = document.getElementById('epSearchFlip');
+    if (inpFlip) {
+        inpFlip.addEventListener('input', function(){
+            var q = inpFlip.value.trim().toLowerCase();
+            document.querySelectorAll('.ep-flip-card').forEach(function(card){
+                card.style.display = (!q || (card.getAttribute('data-search') || '').indexOf(q) !== -1) ? 'flex' : 'none';
+            });
+        });
+    }
 })();
 </script>

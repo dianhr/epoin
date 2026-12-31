@@ -6,6 +6,7 @@ $prp_load_tabs = isset($prp_load_tabs) && is_array($prp_load_tabs) ? $prp_load_t
 $needShell  = in_array('shell', $prp_load_tabs, true);
 $needBer    = in_array('beranda', $prp_load_tabs, true);
 $needBuku   = in_array('buku', $prp_load_tabs, true);
+$needFlip   = in_array('flipbook', $prp_load_tabs, true);
 $needPinjam = in_array('peminjaman', $prp_load_tabs, true);
 $needKemb   = in_array('pengembalian', $prp_load_tabs, true);
 $needLap    = in_array('laporan', $prp_load_tabs, true);
@@ -19,8 +20,10 @@ $prp_stat = [
     'sedang_dipinjam'=> 0,
     'terlambat'      => 0,
     'total_transaksi'=> 0,
+    'flipbook_total' => 0,
+    'flipbook_pending'=> 0,
 ];
-if ($needShell || $needBer || $needBuku || $needPinjam || $needKemb) {
+if ($needShell || $needBer || $needBuku || $needFlip || $needPinjam || $needKemb) {
     if ($r = @$conn->query("SELECT COUNT(*) AS jdl, COALESCE(SUM(stok),0) AS stk, COALESCE(SUM(tersedia),0) AS tsd FROM buku")) {
         $rw = $r->fetch_assoc();
         $prp_stat['total_judul']     = (int)($rw['jdl'] ?? 0);
@@ -32,6 +35,11 @@ if ($needShell || $needBer || $needBuku || $needPinjam || $needKemb) {
         $prp_stat['total_transaksi'] = (int)($rw['tot'] ?? 0);
         $prp_stat['sedang_dipinjam'] = (int)($rw['akt'] ?? 0);
         $prp_stat['terlambat']       = (int)($rw['telat'] ?? 0);
+    }
+    if ($r = @$conn->query("SELECT COUNT(*) AS tot, SUM(status='pending') AS pnd FROM perpus_flipbook")) {
+        $rw = $r->fetch_assoc();
+        $prp_stat['flipbook_total']   = (int)($rw['tot'] ?? 0);
+        $prp_stat['flipbook_pending'] = (int)($rw['pnd'] ?? 0);
     }
 }
 
@@ -155,5 +163,13 @@ $prp_pustakawan_list = [];
 if ($needPst && $prp_is_admin) {
     if ($r = @$conn->query("SELECT id_pustakawan, nama, username, level, created_at FROM pustakawan ORDER BY id_pustakawan ASC")) {
         while ($w = $r->fetch_assoc()) $prp_pustakawan_list[] = $w;
+    }
+}
+
+// 8. Daftar Flipbook Digital (termasuk pengajuan guru yang menunggu approve)
+$prp_flipbook_list = [];
+if ($needFlip) {
+    if ($r = @$conn->query("SELECT * FROM perpus_flipbook ORDER BY (status = 'pending') DESC, id DESC")) {
+        while ($w = $r->fetch_assoc()) $prp_flipbook_list[] = $w;
     }
 }

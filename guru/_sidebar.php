@@ -144,6 +144,7 @@ $akademikActive = in_array($currentPage, ['input_nilai_mapel.php', 'input_nilai_
 <a href="<?= $guruBase ?>banksoal/index.php" class="menu-item <?= ($currentPage === 'banksoal' || strpos($_SERVER['SCRIPT_NAME'], '/banksoal/') !== false) ? 'active' : '' ?>"><i class="fas fa-layer-group"></i> <span>Bank Soal</span></a>
 <a href="<?= $guruBase ?>evaluasi/index.php" class="menu-item <?= ($currentPage === 'evaluasi' || strpos($_SERVER['SCRIPT_NAME'], '/evaluasi/') !== false) ? 'active' : '' ?>"><i class="fas fa-clipboard-check"></i> <span>Evaluasi (Quiz)</span></a>
 <a href="<?= $guruBase ?>lms/index.php" class="menu-item <?= ($currentPage === 'lms' || strpos($_SERVER['SCRIPT_NAME'], '/lms/') !== false) ? 'active' : '' ?>"><i class="fas fa-laptop-house"></i> <span>LMS (Materi Daring)</span></a>
+<a href="<?= $guruBase ?>flipbook.php" class="menu-item <?= ($currentPage === 'flipbook.php') ? 'active' : '' ?>"><i class="fas fa-book-reader text-warning"></i> <span>Flipbook ePerpus</span></a>
 <a href="<?= $rootBase ?>dashboard/pjj/manajemen.php" class="menu-item <?= ($currentPage === 'pjj_manajemen') ? 'active' : '' ?>"><i class="fas fa-chalkboard"></i> <span>KBM Daring</span></a>
 
 <!-- Menu Walas (Hanya jika walas) -->

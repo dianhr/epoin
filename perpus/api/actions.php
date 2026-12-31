@@ -373,5 +373,94 @@ if ($act === 'delete_pustakawan') {
     exit;
 }
 
+// 9. Upload Flipbook baru oleh Pustakawan/Admin (otomatis approved)
+if ($act === 'save_flipbook') {
+    $judul      = trim((string)($_POST['judul'] ?? ''));
+    $kategori   = trim((string)($_POST['kategori'] ?? 'Modul Ajar'));
+    $pengarang  = trim((string)($_POST['pengarang'] ?? $prp_nama_user));
+    $deskripsi  = trim((string)($_POST['deskripsi'] ?? ''));
+    $jmlHal     = max(0, (int)($_POST['jumlah_halaman'] ?? 0));
+    $allowDl    = !empty($_POST['allow_download']) ? 1 : 0;
+    $coverData  = (string)($_POST['cover_data'] ?? '');
+
+    if ($judul === '') {
+        echo json_encode(['ok' => false, 'error' => 'Judul flipbook wajib diisi.']);
+        exit;
+    }
+    $up = flipbook_save_uploads($_FILES['file_pdf'] ?? [], $coverData);
+    if (!$up['ok']) {
+        echo json_encode(['ok' => false, 'error' => $up['error'] ?? 'Gagal upload PDF.']);
+        exit;
+    }
+
+    $role = $prp_is_admin ? 'admin' : 'pustakawan';
+    $now  = date('Y-m-d H:i:s');
+    $st = $conn->prepare("
+        INSERT INTO perpus_flipbook
+            (judul, kategori, pengarang, deskripsi, file_pdf, cover, jumlah_halaman, allow_download, status, created_by_role, created_by_id, created_by_name, approved_by, approved_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'approved', ?, ?, ?, ?, ?)
+    ");
+    $st->bind_param('ssssssiisisss', $judul, $kategori, $pengarang, $deskripsi, $up['file_pdf'], $up['cover'], $jmlHal, $allowDl, $role, $prp_id_pustakawan, $prp_nama_user, $prp_nama_user, $now);
+    $ok = $st->execute();
+    $err = $st->error;
+    $st->close();
+    echo json_encode($ok ? ['ok' => true, 'message' => 'Flipbook berhasil dipublikasikan ke ePerpus!'] : ['ok' => false, 'error' => $err]);
+    exit;
+}
+
+// 10. Approve Flipbook kiriman Guru
+if ($act === 'approve_flipbook') {
+    $id = (int)($_POST['id'] ?? 0);
+    if ($id <= 0) {
+        echo json_encode(['ok' => false, 'error' => 'ID flipbook tidak valid.']);
+        exit;
+    }
+    $now = date('Y-m-d H:i:s');
+    $st = $conn->prepare("UPDATE perpus_flipbook SET status = 'approved', catatan_moderasi = NULL, approved_by = ?, approved_at = ? WHERE id = ?");
+    $st->bind_param('ssi', $prp_nama_user, $now, $id);
+    $ok = $st->execute();
+    $st->close();
+    echo json_encode($ok ? ['ok' => true, 'message' => 'Flipbook disetujui dan sekarang tampil di ePerpus siswa!'] : ['ok' => false, 'error' => 'Gagal menyetujui flipbook.']);
+    exit;
+}
+
+// 11. Tolak / Kembalikan Flipbook kiriman Guru
+if ($act === 'reject_flipbook') {
+    $id      = (int)($_POST['id'] ?? 0);
+    $catatan = trim((string)($_POST['catatan'] ?? 'Perlu revisi oleh guru.'));
+    if ($id <= 0) {
+        echo json_encode(['ok' => false, 'error' => 'ID flipbook tidak valid.']);
+        exit;
+    }
+    $st = $conn->prepare("UPDATE perpus_flipbook SET status = 'rejected', catatan_moderasi = ?, approved_by = ?, approved_at = NOW() WHERE id = ?");
+    $st->bind_param('ssi', $catatan, $prp_nama_user, $id);
+    $ok = $st->execute();
+    $st->close();
+    echo json_encode($ok ? ['ok' => true, 'message' => 'Flipbook ditandai ditolak dengan catatan untuk guru.'] : ['ok' => false, 'error' => 'Gagal memproses penolakan.']);
+    exit;
+}
+
+// 12. Hapus Flipbook
+if ($act === 'delete_flipbook') {
+    $id = (int)($_POST['id'] ?? 0);
+    if ($id <= 0) {
+        echo json_encode(['ok' => false, 'error' => 'ID flipbook tidak valid.']);
+        exit;
+    }
+    if ($stG = $conn->prepare("SELECT file_pdf, cover FROM perpus_flipbook WHERE id = ? LIMIT 1")) {
+        $stG->bind_param('i', $id);
+        $stG->execute();
+        $row = $stG->get_result()->fetch_assoc();
+        $stG->close();
+        if ($row) flipbook_delete_files($row);
+    }
+    $st = $conn->prepare("DELETE FROM perpus_flipbook WHERE id = ?");
+    $st->bind_param('i', $id);
+    $ok = $st->execute();
+    $st->close();
+    echo json_encode($ok ? ['ok' => true, 'message' => 'Flipbook berhasil dihapus.'] : ['ok' => false, 'error' => 'Gagal menghapus flipbook.']);
+    exit;
+}
+
 echo json_encode(['ok' => false, 'error' => 'Aksi tidak dikenali.']);
 exit;
