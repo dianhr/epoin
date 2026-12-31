@@ -57,6 +57,7 @@ $admin_groups = [
             ['name' => 'Wakasek Kesiswaan',    'desc' => 'SPA kesiswaan & pembinaan',   'url' => 'kesiswaan/index.php',         'icon' => 'bi-award-fill',            'color' => 'ico-blue'],
             ['name' => 'Wakasek Sarpras',      'desc' => 'SPA aset & laporan rusak',    'url' => 'sarpras/index.php',           'icon' => 'bi-building-gear',         'color' => 'ico-teal'],
             ['name' => 'Dashboard TU',         'desc' => 'Persuratan & administrasi',   'url' => 'tu/index.php',                'icon' => 'bi-envelope-paper-fill',   'color' => 'ico-sky'],
+            ['name' => 'Dashboard SDM',        'desc' => 'Monitoring guru & kepegawaian','url' => 'sdm/index.php',               'icon' => 'bi-person-lines-fill',     'color' => 'ico-emerald'],
             ['name' => 'Dashboard BK',         'desc' => 'SPA bimbingan & konseling',   'url' => 'bp/index.php',                'icon' => 'bi-heart-pulse-fill',      'color' => 'ico-rose'],
             ['name' => 'Dashboard Kajur',      'desc' => 'Monitoring ketua jurusan',    'url' => 'kajur/index.php',             'icon' => 'bi-diagram-3-fill',        'color' => 'ico-slate'],
             ['name' => 'Hubungan Industri',    'desc' => 'PKL, DUDI & BKK Hubin',       'url' => '../hubin/index.php',          'icon' => 'bi-building-fill',         'color' => 'ico-indigo'],

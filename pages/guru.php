@@ -457,6 +457,109 @@ if (!empty($rekap_bulanan)) {
     $avg_kehadiran_per_week = $jumlah_data_kehadiran > 0 ? round($total_kehadiran / $jumlah_data_kehadiran, 2) : 0;
     $avg_persentase_per_week = $jumlah_data_kehadiran > 0 ? round($total_persentase / $jumlah_data_kehadiran, 2) : 0;
 }
+
+// ===== DATA TAMBAHAN UNTUK ANALISIS MACHINE LEARNING & LAPORAN KEPALA SEKOLAH =====
+$ml_daily_sesi = 0;
+$ml_daily_guru_set = [];
+$ml_daily_diberikan = 0;
+$ml_daily_tidak_ada = 0;
+$ml_no_task_list = [];
+foreach ($roomMappings as $rm_key => $rm_teachers) {
+    foreach ($rm_teachers as $td) {
+        $ml_daily_sesi++;
+        $ml_daily_guru_set[$td['nama_guru']] = true;
+        if (strcasecmp(trim((string)$td['status_tugas']), 'Diberikan') === 0) {
+            $ml_daily_diberikan++;
+        } elseif (strcasecmp(trim((string)$td['status_tugas']), 'Tidak Ada') === 0) {
+            $ml_daily_tidak_ada++;
+            $ml_no_task_list[] = [
+                'ruangan' => $rm_key,
+                'nama_guru' => $td['nama_guru'],
+                'kelas' => $td['nama_kelas'] ?? '-',
+                'jam' => $td['jam_pelajaran'],
+            ];
+        }
+    }
+}
+
+// Tren 14 hari kerja terakhir sampai $filter_tanggal untuk Deteksi Anomali (Z-Score)
+$ml_trend_rows = [];
+try {
+    $st_trend = $conn->prepare("
+        SELECT DATE(dibuat_pada) AS tgl,
+               COUNT(*) AS total_sesi,
+               COUNT(DISTINCT nama_guru) AS total_guru,
+               COUNT(DISTINCT ruangan) AS total_ruangan
+        FROM tugas_guru
+        WHERE ruangan IS NOT NULL AND ruangan != ''
+          AND DATE(dibuat_pada) <= ?
+          AND DAYOFWEEK(dibuat_pada) BETWEEN 2 AND 6
+        GROUP BY DATE(dibuat_pada)
+        ORDER BY DATE(dibuat_pada) DESC
+        LIMIT 14
+    ");
+    if ($st_trend) {
+        $st_trend->bind_param('s', $filter_tanggal);
+        $st_trend->execute();
+        $res_tr = $st_trend->get_result();
+        while ($rtr = $res_tr->fetch_assoc()) {
+            $ml_trend_rows[] = $rtr;
+        }
+        $st_trend->close();
+        $ml_trend_rows = array_reverse($ml_trend_rows);
+    }
+} catch (Throwable $e) {}
+
+// Tren harian dalam rentang tanggal Rekap ($filter_mulai s.d. $filter_akhir)
+$ml_rekap_trend_rows = [];
+try {
+    $st_rtrend = $conn->prepare("
+        SELECT DATE(tanggal) AS tgl,
+               COUNT(*) AS total_sesi,
+               COUNT(DISTINCT id_guru) AS total_guru,
+               COUNT(DISTINCT ruangan) AS total_ruangan
+        FROM tugas_guru
+        WHERE ruangan IS NOT NULL AND ruangan != ''
+          AND DATE(tanggal) BETWEEN ? AND ?
+          AND DAYOFWEEK(tanggal) BETWEEN 2 AND 6
+        GROUP BY DATE(tanggal)
+        ORDER BY DATE(tanggal) ASC
+    ");
+    if ($st_rtrend) {
+        $st_rtrend->bind_param('ss', $filter_mulai, $filter_akhir);
+        $st_rtrend->execute();
+        $res_rt = $st_rtrend->get_result();
+        while ($rrt = $res_rt->fetch_assoc()) {
+            $ml_rekap_trend_rows[] = $rrt;
+        }
+        $st_rtrend->close();
+    }
+} catch (Throwable $e) {}
+
+$guru_ml_payload = [
+    'filter_tanggal' => $filter_tanggal,
+    'filter_mulai'   => $filter_mulai,
+    'filter_akhir'   => $filter_akhir,
+    'total_hari_kerja' => (int)$total_hari_kerja,
+    'daily' => [
+        'total_sesi'    => $ml_daily_sesi,
+        'total_guru'    => count($ml_daily_guru_set),
+        'total_ruangan' => count($roomMappings),
+        'jml_diberikan' => $ml_daily_diberikan,
+        'jml_tidak_ada' => $ml_daily_tidak_ada,
+        'no_task_list'  => array_slice($ml_no_task_list, 0, 15),
+    ],
+    'trend'       => $ml_trend_rows,
+    'rekap_trend' => $ml_rekap_trend_rows,
+    'rekap' => array_map(function ($r) {
+        return [
+            'nama_guru'                  => (string)($r['nama_guru'] ?? ''),
+            'jumlah_kehadiran'           => (int)($r['jumlah_kehadiran'] ?? 0),
+            'total_kehadiran_seharusnya' => (float)($r['total_kehadiran_seharusnya'] ?? 0),
+            'persentase_kehadiran'       => (float)($r['persentase_kehadiran'] ?? 0),
+        ];
+    }, $rekap_bulanan),
+];
 // --- PERUBAHAN: Logika untuk Tab Aktif ---
 $active_tab = $_GET['tab'] ?? 'harian';
 
@@ -641,6 +744,32 @@ $active_tab = $_GET['tab'] ?? 'harian';
                         </div>
                     </div>
 
+                    <!-- Panel Analisis Machine Learning & Perkiraan Treatment (Laporan Kepala Sekolah) -->
+                    <div class="card mb-4 border-0 shadow-sm rounded-4 overflow-hidden" style="border:1px solid #d1e7dd !important;">
+                        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 px-3" style="background:linear-gradient(125deg,#043326 0%,#065f46 100%);color:#fff;">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="fas fa-brain text-warning"></i>
+                                <div>
+                                    <div class="fw-bold" style="font-size:0.92rem;">Analisis Machine Learning &amp; Rekomendasi Treatment (Laporan ke Kepala Sekolah)</div>
+                                    <div style="font-size:0.72rem;opacity:0.85;">Deteksi Anomali Harian (Z-Score), Klaster Kinerja Guru &amp; Perkiraan Tindak Lanjut Berjenjang</div>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <button type="button" class="btn btn-warning btn-sm rounded-pill px-3 fw-semibold text-dark" onclick="GuruMonitoringML.printExecutiveReport()">
+                                    <i class="fas fa-print me-1"></i>Cetak Laporan Kepsek (F4)
+                                </button>
+                                <button type="button" class="btn btn-outline-light btn-sm rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#guruMlCollapse" aria-expanded="true">
+                                    <i class="fas fa-chevron-down me-1"></i>Tampil/Sembunyi
+                                </button>
+                            </div>
+                        </div>
+                        <div id="guruMlCollapse" class="collapse show">
+                            <div class="card-body bg-light" id="guruMlPanelBody">
+                                <div class="text-center py-3 text-muted small">Memuat Analisis Machine Learning...</div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Table for Rooms -->
                     <div class="room-table">
                         <div class="table-responsive">
@@ -712,6 +841,32 @@ $active_tab = $_GET['tab'] ?? 'harian';
                                     </div>
                                 </div>
                             </form>
+                        </div>
+                    </div>
+
+                    <!-- Panel Analisis Machine Learning & Rekomendasi Treatment (Tab Rekap Rentang Tanggal) -->
+                    <div class="card mb-4 border-0 shadow-sm rounded-4 overflow-hidden" style="border:1px solid #d1e7dd !important;">
+                        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 px-3" style="background:linear-gradient(125deg,#043326 0%,#065f46 100%);color:#fff;">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="fas fa-brain text-warning"></i>
+                                <div>
+                                    <div class="fw-bold" style="font-size:0.92rem;">Analisis Machine Learning &amp; Rekomendasi Treatment — Periode Rekap (Laporan ke Kepala Sekolah)</div>
+                                    <div style="font-size:0.72rem;opacity:0.85;">Periode <?= htmlspecialchars($filter_mulai) ?> s.d. <?= htmlspecialchars($filter_akhir) ?> &bull; Klaster Kinerja, Tren Regresi Linear &amp; Tindak Lanjut Berjenjang</div>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <button type="button" class="btn btn-warning btn-sm rounded-pill px-3 fw-semibold text-dark" onclick="GuruMonitoringML.printRekapExecutiveReport()">
+                                    <i class="fas fa-print me-1"></i>Cetak Laporan Periode (F4)
+                                </button>
+                                <button type="button" class="btn btn-outline-light btn-sm rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#guruMlRekapCollapse" aria-expanded="true">
+                                    <i class="fas fa-chevron-down me-1"></i>Tampil/Sembunyi
+                                </button>
+                            </div>
+                        </div>
+                        <div id="guruMlRekapCollapse" class="collapse show">
+                            <div class="card-body bg-light" id="guruMlRekapBody">
+                                <div class="text-center py-3 text-muted small">Memuat Analisis Machine Learning Periode Rekap...</div>
+                            </div>
                         </div>
                     </div>
 
@@ -1035,5 +1190,7 @@ h5.modal-title { font-size: 15px; margin-bottom: 10px; }
     }, 500);
 }
  </script>
+<script type="application/json" id="guruMlPayload"><?= json_encode($guru_ml_payload, JSON_UNESCAPED_UNICODE) ?></script>
+<script src="../assets/js/guru-monitoring-ml.js?v=<?= @filemtime(__DIR__ . '/../assets/js/guru-monitoring-ml.js') ?: time() ?>"></script>
 </body>
 </html>

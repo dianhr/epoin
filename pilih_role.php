@@ -32,6 +32,13 @@ $redirect_map = [
     'bendahara'          => ['url' => 'dashboard/pra_arkas/index.php', 'icon' => 'bi-cash-coin', 'color' => '#15803d'],
     'hubin'              => ['url' => 'hubin/index.php', 'icon' => 'bi-briefcase-fill', 'color' => '#ea580c'],
     'media'              => ['url' => 'dashboard/media/index.php', 'icon' => 'bi-camera-fill', 'color' => '#0891b2'],
+    'sdm'                => ['url' => 'dashboard/sdm/index.php', 'icon' => 'bi-person-lines-fill', 'color' => '#047857'],
+    'wakasek_sdm'        => ['url' => 'dashboard/sdm/index.php', 'icon' => 'bi-person-lines-fill', 'color' => '#047857'],
+    'wakasek sdm'        => ['url' => 'dashboard/sdm/index.php', 'icon' => 'bi-person-lines-fill', 'color' => '#047857'],
+    'waka_sdm'           => ['url' => 'dashboard/sdm/index.php', 'icon' => 'bi-person-lines-fill', 'color' => '#047857'],
+    'staf_sdm'           => ['url' => 'dashboard/sdm/index.php', 'icon' => 'bi-person-lines-fill', 'color' => '#047857'],
+    'staff_sdm'          => ['url' => 'dashboard/sdm/index.php', 'icon' => 'bi-person-lines-fill', 'color' => '#047857'],
+    'admin_sdm'          => ['url' => 'dashboard/sdm/index.php', 'icon' => 'bi-person-lines-fill', 'color' => '#047857'],
     'perpus'             => ['url' => 'perpus/index.php', 'icon' => 'bi-book-half', 'color' => '#059669'],
     'pustakawan'         => ['url' => 'perpus/index.php', 'icon' => 'bi-book-half', 'color' => '#059669'],
     'admin_perpus'       => ['url' => 'perpus/index.php', 'icon' => 'bi-book-half', 'color' => '#047857'],
@@ -80,7 +87,7 @@ if (empty($user_roles) && !empty($_SESSION['level'])) {
 }
 // Admin selalu memiliki akses pintasan ke Sarpras, Operator ARKAS, Bendahara/Approver RKAS, dan Perpustakaan di pilih_role.php
 if (in_array('admin', $user_roles, true)) {
-    foreach (['sarpras', 'operator_arkas', 'bendahara', 'admin_perpus'] as $adminExtraRole) {
+    foreach (['sarpras', 'sdm', 'operator_arkas', 'bendahara', 'admin_perpus'] as $adminExtraRole) {
         if (!in_array($adminExtraRole, $user_roles, true)) {
             $user_roles[] = $adminExtraRole;
         }
@@ -111,6 +118,9 @@ if (!isset($role_labels['pustakawan'])) {
 }
 if (!isset($role_labels['admin_perpus'])) {
     $role_labels['admin_perpus'] = 'Admin Perpustakaan';
+}
+if (!isset($role_labels['sdm'])) {
+    $role_labels['sdm'] = 'SDM & Kepegawaian';
 }
 
 // Proses pemilihan role
