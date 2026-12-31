@@ -1,0 +1,598 @@
+/* =========================================================
+ * Perpustakaan Digital (ePerpus) — Gapura Pancawaluya Theme
+ * Seragam dengan Portal Media & Dashboard Kurikulum E-Poin
+ * ========================================================= */
+:root {
+    --pw-forest: #053d2e;
+    --pw-emerald: #065f46;
+    --pw-teal: #0f766e;
+    --pw-amber: #f59e0b;
+    --pw-cream: #f6f7f2;
+    --pw-border: #dfe7e1;
+
+    --prp-surface: #ffffff;
+    --prp-text: #142822;
+    --prp-muted: #64748b;
+    --prp-emerald: #059669;
+    --prp-emerald-dark: #047857;
+    --prp-emerald-soft: #ecfdf5;
+    --prp-indigo: #4f46e5;
+    --prp-indigo-soft: #eef2ff;
+    --prp-sky: #0284c7;
+    --prp-sky-soft: #e0f2fe;
+    --prp-amber: #d97706;
+    --prp-amber-soft: #fef3c7;
+    --prp-sidebar-w: 268px;
+}
+
+body.prp-body {
+    background:
+        radial-gradient(circle at 0% 0%, rgba(16, 185, 129, 0.08), transparent 36%),
+        radial-gradient(circle at 100% 0%, rgba(245, 158, 11, 0.08), transparent 32%),
+        var(--pw-cream);
+    color: var(--prp-text);
+    font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+}
+
+/* Bootstrap 5 missing utility */
+.min-w-0 { min-width: 0 !important; }
+
+/* Gapura Pancawaluya Top Ribbon */
+.pw-ribbon {
+    height: 4px;
+    background: linear-gradient(90deg, #065f46 0%, #10b981 35%, #f59e0b 70%, #0284c7 100%);
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1060;
+}
+
+/* Color Helpers */
+.text-emerald { color: var(--prp-emerald) !important; }
+.text-indigo { color: var(--prp-indigo) !important; }
+.text-sky { color: var(--prp-sky) !important; }
+.text-amber { color: var(--prp-amber) !important; }
+.bg-emerald-soft { background: var(--prp-emerald-soft) !important; }
+.bg-indigo-soft { background: var(--prp-indigo-soft) !important; }
+.bg-sky-soft { background: var(--prp-sky-soft) !important; }
+.bg-amber-soft { background: var(--prp-amber-soft) !important; }
+
+.btn-emerald {
+    background: var(--pw-emerald);
+    border-color: var(--pw-emerald);
+    color: #fff;
+}
+.btn-emerald:hover, .btn-emerald:focus {
+    background: var(--pw-forest);
+    border-color: var(--pw-forest);
+    color: #fff;
+}
+
+/* Layout Shell */
+.prp-shell {
+    display: flex;
+    min-height: 100vh;
+    padding-top: 4px;
+}
+
+/* Sidebar — Seragam Forest-Emerald Gapura Pancawaluya */
+.prp-sidebar {
+    width: var(--prp-sidebar-w);
+    flex: 0 0 var(--prp-sidebar-w);
+    background: linear-gradient(180deg, #043326 0%, #065f46 62%, #0a4d44 100%);
+    color: #e8f5f0;
+    position: fixed;
+    top: 4px;
+    bottom: 0;
+    left: 0;
+    z-index: 1040;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    box-shadow: 6px 0 24px rgba(4, 51, 38, 0.16);
+    transition: width 0.25s ease, transform 0.25s ease;
+}
+
+.prp-sb-brand {
+    padding: 16px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.prp-sb-brand-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.prp-sb-logos {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 7px;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.95);
+    flex-shrink: 0;
+}
+.prp-sb-logos img {
+    height: 24px;
+    width: auto;
+    object-fit: contain;
+}
+
+.prp-sb-collapse-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.08);
+    color: #e8f5f0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+}
+.prp-sb-collapse-btn:hover {
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+}
+
+.prp-nav {
+    padding: 12px 10px 20px;
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.prp-nav-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: #fde68a;
+    padding: 10px 12px 4px;
+    font-weight: 800;
+    opacity: 0.9;
+}
+
+.prp-nav-link {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.88);
+    text-align: left;
+    padding: 9px 12px;
+    border-radius: 10px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 2px;
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: all 0.16s ease;
+}
+
+.prp-nav-link i {
+    font-size: 1.02rem;
+    flex-shrink: 0;
+    width: 20px;
+    text-align: center;
+}
+
+.prp-nav-link:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+}
+
+.prp-nav-link.active {
+    background: linear-gradient(135deg, #f59e0b, #d97706);
+    color: #fff;
+    box-shadow: 0 6px 14px rgba(217, 119, 6, 0.34);
+}
+
+.prp-nav-link .sb-badge {
+    margin-left: auto;
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+    font-weight: 700;
+}
+
+.prp-sidebar-footer {
+    padding: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    display: grid;
+    gap: 6px;
+}
+
+.prp-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 51, 38, 0.48);
+    z-index: 1035;
+    display: none;
+    backdrop-filter: blur(2px);
+}
+.prp-backdrop.show { display: block; }
+
+/* Main Content Area */
+.prp-main {
+    margin-left: var(--prp-sidebar-w);
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    transition: margin-left 0.25s ease;
+}
+
+/* Desktop Mini / Collapsed Sidebar */
+@media (min-width: 992px) {
+    body.prp-sb-collapsed .prp-sidebar { width: 76px; flex-basis: 76px; }
+    body.prp-sb-collapsed .prp-main { margin-left: 76px; }
+    body.prp-sb-collapsed .prp-sb-brand { justify-content: center; padding: 14px 8px; }
+    body.prp-sb-collapsed .prp-sb-brand-text,
+    body.prp-sb-collapsed .prp-sb-logos img:first-child,
+    body.prp-sb-collapsed .prp-sb-collapse-btn,
+    body.prp-sb-collapsed .prp-nav-label,
+    body.prp-sb-collapsed .prp-nav-link span { display: none !important; }
+    body.prp-sb-collapsed .prp-nav-link { justify-content: center; padding: 10px; }
+}
+
+.prp-topbar {
+    position: sticky;
+    top: 4px;
+    z-index: 1020;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--pw-border);
+    padding: 12px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.prp-content {
+    padding: 20px 22px;
+    flex: 1;
+}
+
+.pw-footer {
+    font-size: 0.78rem;
+    color: #5b736a;
+    border-top: 1px solid var(--pw-border);
+}
+
+/* Hero Banner */
+.prp-hero {
+    background: linear-gradient(125deg, #043326 0%, #065f46 54%, #0f766e 100%);
+    color: #fff;
+    border-radius: 18px;
+    padding: 22px 24px;
+    box-shadow: 0 12px 28px rgba(4, 51, 38, 0.18);
+    position: relative;
+    overflow: hidden;
+    border-bottom: 3px solid #f59e0b;
+}
+.prp-hero-pill {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    background: rgba(251, 191, 36, 0.22);
+    color: #fde68a;
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+}
+.prp-hero-title {
+    font-size: 1.38rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+.prp-hero-sub {
+    font-size: 0.87rem;
+    color: rgba(255, 255, 255, 0.88);
+}
+
+/* KPI Cards */
+.prp-kpi-card {
+    background: var(--prp-surface);
+    border: 1px solid var(--pw-border);
+    border-radius: 16px;
+    padding: 1.1rem 1.15rem;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    height: 100%;
+    box-shadow: 0 4px 14px rgba(5, 61, 46, 0.04);
+}
+.prp-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(5, 61, 46, 0.09);
+}
+.prp-kpi-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-size: 1.15rem;
+}
+.prp-kpi-val {
+    font-size: 1.65rem;
+    font-weight: 800;
+    line-height: 1.15;
+    color: var(--pw-forest);
+}
+.prp-kpi-label {
+    font-size: 0.78rem;
+    color: var(--prp-muted);
+    font-weight: 600;
+    margin-top: 0.2rem;
+}
+
+/* Quick Buttons */
+.prp-quick-btn {
+    background: var(--prp-surface);
+    border: 1px solid var(--pw-border);
+    border-radius: 14px;
+    padding: 0.75rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--pw-forest);
+    transition: all 0.18s ease;
+    box-shadow: 0 2px 8px rgba(5, 61, 46, 0.03);
+}
+.prp-quick-btn:hover {
+    border-color: var(--pw-emerald);
+    background: var(--prp-emerald-soft);
+    transform: translateY(-1px);
+}
+
+/* Generic Card */
+.prp-card {
+    background: var(--prp-surface);
+    border: 1px solid var(--pw-border);
+    border-radius: 16px;
+    box-shadow: 0 6px 20px rgba(5, 61, 46, 0.05);
+    overflow: hidden;
+}
+.prp-card-header {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--pw-border);
+    background: #fff;
+}
+.prp-card-body {
+    padding: 1.15rem 1.25rem;
+}
+
+/* Mini Rows & Mobile Cards */
+.prp-mini-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.65rem 0.8rem;
+    border-radius: 12px;
+    background: #f8faf9;
+    border: 1px solid #e6eee9;
+}
+.prp-rank-badge {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--prp-emerald-soft);
+    color: var(--pw-emerald);
+    font-weight: 800;
+    font-size: 0.82rem;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+}
+
+.prp-m-card {
+    background: #fff;
+    border: 1px solid var(--pw-border);
+    border-radius: 14px;
+    padding: 0.9rem;
+    box-shadow: 0 2px 8px rgba(5, 61, 46, 0.04);
+}
+
+/* Covers */
+.prp-cover-thumb {
+    width: 42px;
+    height: 56px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid var(--pw-border);
+}
+.prp-cover-placeholder {
+    width: 42px;
+    height: 56px;
+    border-radius: 8px;
+    background: var(--prp-emerald-soft);
+    color: var(--pw-emerald);
+    display: grid;
+    place-items: center;
+    font-size: 1.1rem;
+}
+.prp-cover-thumb-lg {
+    width: 58px;
+    height: 78px;
+    object-fit: cover;
+    border-radius: 10px;
+    border: 1px solid var(--pw-border);
+}
+.prp-cover-placeholder-lg {
+    width: 58px;
+    height: 78px;
+    border-radius: 10px;
+    background: var(--prp-emerald-soft);
+    color: var(--pw-emerald);
+    display: grid;
+    place-items: center;
+    font-size: 1.4rem;
+}
+
+.prp-avatar-circle {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #065f46, #0f766e);
+    color: #fff;
+    font-weight: 800;
+    font-size: 1.1rem;
+    display: grid;
+    place-items: center;
+}
+
+/* Table & Search */
+.prp-table thead th {
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #466359;
+    background: #f4f7f5;
+    border-bottom: 1px solid var(--pw-border);
+    padding: 0.75rem 0.75rem;
+}
+.prp-search-group {
+    width: 240px;
+    max-width: 100%;
+}
+
+/* Autocomplete Dropdown */
+.prp-autocomplete-menu {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    z-index: 1060;
+    background: #fff;
+    border: 1px solid var(--pw-border);
+    border-radius: 12px;
+    box-shadow: 0 12px 28px rgba(4, 51, 38, 0.14);
+    max-height: 220px;
+    overflow-y: auto;
+    margin-top: 4px;
+}
+.prp-autocomplete-item {
+    padding: 0.55rem 0.85rem;
+    cursor: pointer;
+    border-bottom: 1px solid #f1f5f3;
+    font-size: 0.86rem;
+}
+.prp-autocomplete-item:last-child { border-bottom: none; }
+.prp-autocomplete-item:hover { background: var(--prp-emerald-soft); }
+
+/* Empty State & Loader */
+.prp-empty {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--prp-muted);
+}
+.prp-empty i {
+    font-size: 2.4rem;
+    display: block;
+    margin-bottom: 0.5rem;
+    opacity: 0.6;
+}
+.prp-loading-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4rem 1rem;
+    color: var(--prp-muted);
+}
+
+/* Toast Container */
+.prp-toast-wrap {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 1090;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+.prp-toast {
+    background: #043326;
+    color: #fff;
+    padding: 0.75rem 1.1rem;
+    border-radius: 12px;
+    font-size: 0.86rem;
+    font-weight: 500;
+    box-shadow: 0 12px 28px rgba(4, 51, 38, 0.28);
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    max-width: 340px;
+    animation: prpSlideUp 0.2s ease;
+}
+.prp-toast.ok { border-left: 4px solid #10b981; }
+.prp-toast.err { border-left: 4px solid #ef4444; }
+@keyframes prpSlideUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Responsive Mobile Drawer */
+@media (max-width: 991.98px) {
+    .prp-sidebar {
+        transform: translateX(-100%);
+    }
+    .prp-sidebar.open {
+        transform: translateX(0);
+    }
+    .prp-main {
+        margin-left: 0;
+    }
+    .prp-topbar {
+        padding: 10px 14px;
+    }
+    .prp-content {
+        padding: 14px;
+    }
+    .prp-hero {
+        padding: 18px;
+    }
+    .prp-hero-title {
+        font-size: 1.18rem;
+    }
+    .prp-search-group {
+        width: 100%;
+    }
+}
+
+/* Print Styles */
+@media print {
+    .pw-ribbon, .prp-sidebar, .prp-topbar, .prp-backdrop, .prp-no-print, .prp-toast-wrap, .pw-footer {
+        display: none !important;
+    }
+    .prp-shell { padding-top: 0 !important; }
+    .prp-main { margin-left: 0 !important; }
+    .prp-content { padding: 0 !important; }
+    .prp-card { border: none !important; box-shadow: none !important; }
+    .prp-print-table { display: block !important; }
+}

@@ -32,6 +32,9 @@ $redirect_map = [
     'bendahara'          => ['url' => 'dashboard/pra_arkas/index.php', 'icon' => 'bi-cash-coin', 'color' => '#15803d'],
     'hubin'              => ['url' => 'hubin/index.php', 'icon' => 'bi-briefcase-fill', 'color' => '#ea580c'],
     'media'              => ['url' => 'dashboard/media/index.php', 'icon' => 'bi-camera-fill', 'color' => '#0891b2'],
+    'perpus'             => ['url' => 'perpus/index.php', 'icon' => 'bi-book-half', 'color' => '#059669'],
+    'pustakawan'         => ['url' => 'perpus/index.php', 'icon' => 'bi-book-half', 'color' => '#059669'],
+    'admin_perpus'       => ['url' => 'perpus/index.php', 'icon' => 'bi-book-half', 'color' => '#047857'],
     'tu'                 => ['url' => 'dashboard/tu/index.php', 'icon' => 'bi-folder-fill', 'color' => '#059669'],
     'tata_usaha'         => ['url' => 'dashboard/tu/index.php', 'icon' => 'bi-folder-fill', 'color' => '#059669'],
     'tata usaha'         => ['url' => 'dashboard/tu/index.php', 'icon' => 'bi-folder-fill', 'color' => '#059669'],
@@ -75,9 +78,9 @@ if ($id_user_sess > 0 && ($chkUr = @$conn->query("SHOW TABLES LIKE 'tb_user_role
 if (empty($user_roles) && !empty($_SESSION['level'])) {
     $user_roles = [strtolower(trim((string)$_SESSION['level']))];
 }
-// Admin selalu memiliki akses pintasan ke Sarpras, Operator ARKAS, dan Bendahara/Approver RKAS di pilih_role.php
+// Admin selalu memiliki akses pintasan ke Sarpras, Operator ARKAS, Bendahara/Approver RKAS, dan Perpustakaan di pilih_role.php
 if (in_array('admin', $user_roles, true)) {
-    foreach (['sarpras', 'operator_arkas', 'bendahara'] as $adminExtraRole) {
+    foreach (['sarpras', 'operator_arkas', 'bendahara', 'admin_perpus'] as $adminExtraRole) {
         if (!in_array($adminExtraRole, $user_roles, true)) {
             $user_roles[] = $adminExtraRole;
         }
@@ -99,6 +102,15 @@ if (!isset($role_labels['operator_arkas'])) {
 }
 if (!isset($role_labels['bendahara'])) {
     $role_labels['bendahara'] = 'Bendahara / Approver RKAS';
+}
+if (!isset($role_labels['perpus'])) {
+    $role_labels['perpus'] = 'Perpustakaan Digital';
+}
+if (!isset($role_labels['pustakawan'])) {
+    $role_labels['pustakawan'] = 'Petugas Perpustakaan';
+}
+if (!isset($role_labels['admin_perpus'])) {
+    $role_labels['admin_perpus'] = 'Admin Perpustakaan';
 }
 
 // Proses pemilihan role

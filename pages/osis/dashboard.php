@@ -575,10 +575,23 @@ if (isset($_POST['submit_bk_saran']) || isset($_POST['balas_saran_siswa']) || is
     $active_siswa_menu = 'kotak_saran';
 } elseif (isset($_POST['submit_kbm_daring_siswa'])) {
     $active_siswa_menu = 'kbm_daring';
-} elseif (in_array($req_siswa_menu, ['pengumuman', 'kotak_saran', 'tka_abm', 'quiz', 'pkl', 'kbm_daring'], true)) {
+} elseif (in_array($req_siswa_menu, ['pengumuman', 'kotak_saran', 'tka_abm', 'quiz', 'pkl', 'kbm_daring', 'eperpus'], true)) {
     $active_siswa_menu = $req_siswa_menu;
 } else {
     $active_siswa_menu = 'beranda';
+}
+
+// Hitung pinjaman buku aktif siswa untuk badge menu ePerpus
+$eperpus_aktif_count = 0;
+$idSiswaPerpus = (int)($id_siswa ?? ($_SESSION['siswa_id'] ?? ($_SESSION['id_siswa'] ?? 0)));
+if ($idSiswaPerpus > 0 && ($chkPrp = @$conn->query("SHOW TABLES LIKE 'peminjaman'")) && $chkPrp->num_rows > 0) {
+    if ($stPrpCnt = @$conn->prepare("SELECT COUNT(*) AS c FROM peminjaman WHERE id_siswa = ? AND status = 'dipinjam'")) {
+        $stPrpCnt->bind_param('i', $idSiswaPerpus);
+        if ($stPrpCnt->execute()) {
+            $eperpus_aktif_count = (int)($stPrpCnt->get_result()->fetch_assoc()['c'] ?? 0);
+        }
+        $stPrpCnt->close();
+    }
 }
 
 // Hapus histori masing-masing kotak saran dari tampilan siswa (data arsip unit tetap aman)
@@ -1016,6 +1029,12 @@ if (!empty($_GET['spa']) && $_GET['spa'] === '1') {
             <?php endif; ?>
             <a href="dashboard.php?menu=pkl" class="nav-item <?= $active_siswa_menu === 'pkl' ? 'active' : '' ?>" <?= $active_siswa_menu === 'pkl' ? 'aria-current="page"' : '' ?>>
                 <i class="bi bi-briefcase-fill" aria-hidden="true"></i><span class="nav-label">Informasi PKL</span>
+            </a>
+            <a href="dashboard.php?menu=eperpus" class="nav-item <?= $active_siswa_menu === 'eperpus' ? 'active' : '' ?>" <?= $active_siswa_menu === 'eperpus' ? 'aria-current="page"' : '' ?>>
+                <i class="bi bi-book-half" aria-hidden="true"></i><span class="nav-label">ePerpus</span>
+                <?php if ($eperpus_aktif_count > 0): ?>
+                    <span class="nav-badge" title="Kamu memiliki <?= $eperpus_aktif_count ?> buku yang sedang dipinjam"><?= $eperpus_aktif_count ?></span>
+                <?php endif; ?>
             </a>
             <a href="../../lab_bahasa.php" class="nav-item" id="navLabBahasaLink">
                 <i class="bi bi-headphones" aria-hidden="true"></i><span class="nav-label">Virtual Lab Bahasa</span>
