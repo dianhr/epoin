@@ -20,6 +20,7 @@
 
     let currentTab = (tabContainer && tabContainer.dataset.activeTab) || 'beranda';
     let lastFilterKelas = '';
+    let lastSelectedSiswaId = '';
 
     function escapeHtml(text) {
         if (text === null || text === undefined) return '';
@@ -195,6 +196,15 @@
 
         const nis = selectedOption.getAttribute('data-nis');
         if (nisEl) nisEl.value = nis || '';
+
+        // Reset hasil jepretan webcam jika petugas mengganti siswa agar foto tidak tertukar
+        const currentSiswaId = String(selectedOption.value || '');
+        if (lastSelectedSiswaId !== currentSiswaId) {
+            lastSelectedSiswaId = currentSiswaId;
+            if (window.MediaMLEnhancer && typeof window.MediaMLEnhancer.clearCapture === 'function') {
+                window.MediaMLEnhancer.clearCapture();
+            }
+        }
 
         if (btnLihatDetail) {
             if (selectedOption.value !== '') {

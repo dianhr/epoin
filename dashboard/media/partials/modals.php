@@ -24,17 +24,19 @@
                 <!-- Indikator Kualitas Real-Time -->
                 <div class="d-flex flex-wrap justify-content-center gap-1 mb-2">
                     <span id="mlBadgeFace" class="badge rounded-pill text-bg-secondary">ML Wajah: Siap</span>
+                    <span id="mlBadgePose" class="badge rounded-pill text-bg-secondary">Posisi: Cek...</span>
                     <span id="mlBadgeLight" class="badge rounded-pill text-bg-secondary">Cahaya</span>
                     <span id="mlBadgeSharp" class="badge rounded-pill text-bg-secondary">Ketajaman</span>
                 </div>
 
                 <div class="text-center">
                     <div class="webcam-frame frame-bad" id="webcamFrameBox">
-                        <video id="webcam_video" autoplay playsinline></video>
+                        <video id="webcam_video" autoplay playsinline muted></video>
                         <canvas id="webcam_live_canvas" class="webcam-live-canvas d-none" width="320" height="480"></canvas>
+                        <canvas id="webcam_pose_canvas" class="webcam-pose-canvas" width="320" height="480"></canvas>
                         <div class="webcam-guide-inner" id="webcamGuideFrame"></div>
                         <div class="webcam-guide-label" id="webcamGuideLabel">
-                            Posisikan wajah di dalam frame 4&times;6
+                            Posisikan wajah lurus di dalam oval 4&times;6
                         </div>
                     </div>
                     <canvas id="webcam_canvas" width="480" height="720" style="display: none;"></canvas>

@@ -39,7 +39,18 @@
         selfieSegReady: false,
         selfieSegLoading: false,
         lastFaceBox: null, // { xCenter, yCenter, width, height } normalized 0..1
+        lastLandmarks: null, // 6 MediaPipe keypoints normalized 0..1
         lastFaceAt: 0,
+        pose: {
+            good: false,
+            rollDeg: 0,
+            rollGood: true,
+            yawGood: true,
+            pitchGood: true,
+            centerGood: true,
+            badge: 'Posisi: Cek...',
+            hint: 'Arahkan wajah ke tengah oval',
+        },
         quality: {
             lightGood: false,
             sharpGood: false,
@@ -79,25 +90,231 @@
         el.textContent = text;
     }
 
+    function videoNormToFrame(nx, ny, vw, vh) {
+        const { cropX, cropY, cropW, cropH } = getVideoCropRect(vw, vh);
+        return {
+            x: ((nx * vw) - cropX) / Math.max(1, cropW),
+            y: ((ny * vh) - cropY) / Math.max(1, cropH),
+        };
+    }
+
+    function evaluateHeadPose(bb, landmarks) {
+        const video = document.getElementById('webcam_video');
+        const vw = (video && video.videoWidth) ? video.videoWidth : 1280;
+        const vh = (video && video.videoHeight) ? video.videoHeight : 720;
+
+        if (!bb) {
+            state.pose = {
+                good: false,
+                rollDeg: 0,
+                rollGood: false,
+                yawGood: false,
+                pitchGood: false,
+                centerGood: false,
+                badge: 'Posisi: Tidak Ada',
+                hint: 'Arahkan wajah ke tengah oval',
+            };
+            setBadge('mlBadgePose', state.pose.badge, 'text-bg-secondary');
+            return;
+        }
+
+        // Posisi & jarak wajah dalam koordinat frame 2:3
+        const { cropW, cropH } = getVideoCropRect(vw, vh);
+        const fCenter = videoNormToFrame(bb.xCenter, bb.yCenter, vw, vh);
+        const frameFaceH = (bb.height * vh) / Math.max(1, cropH);
+
+        let rollDeg = 0;
+        let rollGood = true;
+        let yawGood = true;
+        let pitchGood = true;
+        let yawHint = '';
+        let pitchHint = '';
+
+        if (Array.isArray(landmarks) && landmarks.length >= 4) {
+            // MediaPipe FaceDetection: 0=mata kanan, 1=mata kiri, 2=hidung, 3=mulut
+            const e0 = landmarks[0];
+            const e1 = landmarks[1];
+            const eyeL = e0.x <= e1.x ? e0 : e1;
+            const eyeR = e0.x <= e1.x ? e1 : e0;
+            const nose = landmarks[2];
+            const mouth = landmarks[3];
+
+            // 1. Kemiringan kepala (Roll) dalam derajat berbasis piksel asli
+            const dxEye = (eyeR.x - eyeL.x) * vw;
+            const dyEye = (eyeR.y - eyeL.y) * vh;
+            rollDeg = Math.atan2(dyEye, Math.max(1, dxEye)) * (180 / Math.PI);
+            rollGood = Math.abs(rollDeg) <= 5.5;
+
+            // 2. Menoleh kiri/kanan (Yaw) dari simetri hidung terhadap tengah mata
+            const eyeMidX = (eyeL.x + eyeR.x) / 2;
+            const yawOffset = ((nose.x - eyeMidX) * vw) / Math.max(1, dxEye);
+            if (Math.abs(yawOffset) > 0.17) {
+                yawGood = false;
+                yawHint = 'Hadap lurus ke kamera (jangan menoleh)';
+            }
+
+            // 3. Mendongak / menunduk (Pitch) dari posisi vertikal hidung antara mata & mulut
+            const eyeMidY = (eyeL.y + eyeR.y) / 2;
+            const eyeToMouth = (mouth.y - eyeMidY) * vh;
+            if (eyeToMouth > 6) {
+                const pitchRatio = ((nose.y - eyeMidY) * vh) / eyeToMouth;
+                if (pitchRatio < 0.34) {
+                    pitchGood = false;
+                    pitchHint = 'Turunkan dagu sedikit (jangan mendongak)';
+                } else if (pitchRatio > 0.64) {
+                    pitchGood = false;
+                    pitchHint = 'Angkat dagu sedikit (jangan menunduk)';
+                }
+            }
+        }
+
+        let centerGood = true;
+        let centerHint = '';
+        if (Math.abs(fCenter.x - 0.5) > 0.13) {
+            centerGood = false;
+            centerHint = fCenter.x < 0.5 ? 'Geser wajah sedikit ke kanan' : 'Geser wajah sedikit ke kiri';
+        } else if (frameFaceH < 0.20) {
+            centerGood = false;
+            centerHint = 'Mendekat sedikit ke kamera';
+        } else if (frameFaceH > 0.56) {
+            centerGood = false;
+            centerHint = 'Menjauh sedikit dari kamera';
+        }
+
+        const allPoseGood = rollGood && yawGood && pitchGood && centerGood;
+        let badgeText = 'Posisi: Lurus ✓';
+        let badgeCls = 'text-bg-success';
+        let hintText = '';
+
+        if (!rollGood) {
+            const absDeg = Math.round(Math.abs(rollDeg));
+            badgeText = 'Miring ' + absDeg + '°';
+            badgeCls = 'text-bg-danger';
+            hintText = 'Tegakkan kepala (miring ' + absDeg + '°)';
+        } else if (!yawGood) {
+            badgeText = 'Menoleh';
+            badgeCls = 'text-bg-warning text-dark';
+            hintText = yawHint;
+        } else if (!pitchGood) {
+            badgeText = 'Dagu Kurang Lurus';
+            badgeCls = 'text-bg-warning text-dark';
+            hintText = pitchHint;
+        } else if (!centerGood) {
+            badgeText = 'Atur Posisi';
+            badgeCls = 'text-bg-warning text-dark';
+            hintText = centerHint;
+        }
+
+        state.pose = {
+            good: allPoseGood,
+            rollDeg,
+            rollGood,
+            yawGood,
+            pitchGood,
+            centerGood,
+            badge: badgeText,
+            hint: hintText,
+        };
+        setBadge('mlBadgePose', badgeText, badgeCls);
+    }
+
+    function drawPoseGuideOverlay() {
+        const canvas = document.getElementById('webcam_pose_canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const cw = canvas.width;
+        const ch = canvas.height;
+        ctx.clearRect(0, 0, cw, ch);
+
+        if (!state.stream) return;
+
+        const hasFreshFace = state.lastFaceBox !== null && (Date.now() - state.lastFaceAt) <= 1300;
+        const poseOk = hasFreshFace && state.pose.good;
+
+        // 1. Garis tengah vertikal & garis level mata pas foto 4x6
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = poseOk ? 'rgba(52, 211, 153, 0.55)' : 'rgba(255, 255, 255, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(cw / 2, 24);
+        ctx.lineTo(cw / 2, ch - 46);
+        ctx.stroke();
+
+        // Garis level mata ideal (~36.5% dari atas)
+        const eyeLineY = Math.round(ch * 0.365);
+        ctx.beginPath();
+        ctx.moveTo(32, eyeLineY);
+        ctx.lineTo(cw - 32, eyeLineY);
+        ctx.stroke();
+
+        // 2. Oval panduan kepala pas foto 4x6
+        ctx.setLineDash([7, 5]);
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = poseOk
+            ? 'rgba(16, 185, 129, 0.92)'
+            : (hasFreshFace ? 'rgba(251, 191, 36, 0.88)' : 'rgba(255, 255, 255, 0.65)');
+        ctx.beginPath();
+        ctx.ellipse(cw / 2, Math.round(ch * 0.40), 74, 100, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 3. Visualisasi garis mata & titik hidung real-time saat wajah terdeteksi
+        const video = document.getElementById('webcam_video');
+        if (hasFreshFace && Array.isArray(state.lastLandmarks) && state.lastLandmarks.length >= 3 && video && video.videoWidth) {
+            const vw = video.videoWidth;
+            const vh = video.videoHeight;
+            const e0 = videoNormToFrame(state.lastLandmarks[0].x, state.lastLandmarks[0].y, vw, vh);
+            const e1 = videoNormToFrame(state.lastLandmarks[1].x, state.lastLandmarks[1].y, vw, vh);
+            const nose = videoNormToFrame(state.lastLandmarks[2].x, state.lastLandmarks[2].y, vw, vh);
+
+            ctx.save();
+            // Garis penghubung mata (hijau jika datar <= 5.5°, merah/kuning jika miring)
+            ctx.lineWidth = 2.2;
+            ctx.strokeStyle = state.pose.rollGood ? '#10b981' : '#f43f5e';
+            ctx.beginPath();
+            ctx.moveTo(e0.x * cw, e0.y * ch);
+            ctx.lineTo(e1.x * cw, e1.y * ch);
+            ctx.stroke();
+
+            // Titik mata & hidung
+            [
+                { pt: e0, color: state.pose.rollGood ? '#34d399' : '#fb7185' },
+                { pt: e1, color: state.pose.rollGood ? '#34d399' : '#fb7185' },
+                { pt: nose, color: (state.pose.yawGood && state.pose.pitchGood) ? '#34d399' : '#fbbf24' },
+            ].forEach((item) => {
+                ctx.beginPath();
+                ctx.fillStyle = item.color;
+                ctx.arc(item.pt.x * cw, item.pt.y * ch, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.restore();
+        }
+    }
+
     function updateFrameStatus() {
         const frameBox = document.getElementById('webcamFrameBox');
         const guideLbl = document.getElementById('webcamGuideLabel');
         if (!frameBox) return;
 
-        const faceOk = !state.faceDetectorReady
-            || (state.lastFaceBox !== null && (Date.now() - state.lastFaceAt) <= 1300);
+        const hasFreshFace = state.lastFaceBox !== null && (Date.now() - state.lastFaceAt) <= 1300;
+        const faceOk = !state.faceDetectorReady || hasFreshFace;
+        const poseOk = !state.faceDetectorReady || (hasFreshFace && state.pose.good);
         const lightOk = !!state.quality.lightGood;
         const sharpOk = !!state.quality.sharpGood;
-        const allGood = faceOk && lightOk && sharpOk;
+        const allGood = faceOk && poseOk && lightOk && sharpOk;
 
         frameBox.classList.toggle('frame-good', allGood);
         frameBox.classList.toggle('frame-bad', !allGood);
+        drawPoseGuideOverlay();
 
         if (guideLbl) {
             if (allGood) {
-                guideLbl.textContent = '✓ Foto Baik — Siap Diambil (4×6)';
+                guideLbl.textContent = '✓ Posisi Lurus & Baik — Siap Diambil (4×6)';
             } else if (!faceOk) {
-                guideLbl.textContent = 'Arahkan wajah ke tengah frame';
+                guideLbl.textContent = 'Arahkan wajah ke tengah oval';
+            } else if (!poseOk) {
+                guideLbl.textContent = state.pose.hint || 'Luruskan posisi wajah ke kamera';
             } else if (!lightOk) {
                 guideLbl.textContent = state.quality.lightHint || 'Perbaiki pencahayaan';
             } else {
@@ -128,12 +345,16 @@
                         width:   Number(bb.width || 0.3),
                         height:  Number(bb.height || 0.35),
                     };
+                    state.lastLandmarks = Array.isArray(dets[0].landmarks) ? dets[0].landmarks : null;
                     state.lastFaceAt = Date.now();
                     setBadge('mlBadgeFace', 'Wajah Terdeteksi', 'text-bg-success');
+                    evaluateHeadPose(state.lastFaceBox, state.lastLandmarks);
                     updateFrameStatus();
                 } else if (Date.now() - state.lastFaceAt > 1200) {
                     state.lastFaceBox = null;
+                    state.lastLandmarks = null;
                     setBadge('mlBadgeFace', 'Arahkan Wajah', 'text-bg-warning text-dark');
+                    evaluateHeadPose(null, null);
                     updateFrameStatus();
                 }
             });
@@ -591,20 +812,41 @@
     }
 
     // ===== 4. PUBLIC API =====
+    function hideWebcamModalSafely() {
+        const modalEl = document.getElementById('webcamModal');
+        if (!modalEl || typeof bootstrap === 'undefined' || !bootstrap.Modal) return;
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modal.hide();
+    }
+
     const api = {
         async startWebcam() {
             const video = document.getElementById('webcam_video');
             if (!video) return;
             this.stopWebcam();
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                alert('Kamera membutuhkan koneksi HTTPS atau localhost pada browser ini.');
+                hideWebcamModalSafely();
+                return;
+            }
             try {
-                state.stream = await navigator.mediaDevices.getUserMedia({
-                    video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: state.facingMode }
-                });
+                try {
+                    state.stream = await navigator.mediaDevices.getUserMedia({
+                        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: { ideal: state.facingMode } },
+                        audio: false
+                    });
+                } catch (constraintErr) {
+                    state.stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                }
                 video.srcObject = state.stream;
+                await video.play().catch(() => {});
                 state.quality.lightGood = false;
                 state.quality.sharpGood = false;
                 state.lastFaceBox = null;
+                state.lastLandmarks = null;
+                evaluateHeadPose(null, null);
                 updateFrameStatus();
+                setBadge('mlBadgePose', 'Posisi: Cek...', 'text-bg-secondary');
                 setBadge('mlBadgeLight', 'Menganalisis...', 'text-bg-secondary');
                 setBadge('mlBadgeSharp', 'Menganalisis...', 'text-bg-secondary');
                 ensureFaceDetector();
@@ -619,9 +861,21 @@
             } catch (err) {
                 console.error('Error accessing webcam:', err);
                 alert('Tidak bisa mengakses kamera. Pastikan browser memiliki izin kamera!');
-                const modal = bootstrap.Modal.getInstance(document.getElementById('webcamModal'));
-                if (modal) modal.hide();
+                hideWebcamModalSafely();
             }
+        },
+
+        clearCapture() {
+            state.rawCropCanvas = null;
+            state.lastSegMaskCanvas = null;
+            const captureEl = document.getElementById('webcam_capture');
+            const preview = document.getElementById('preview');
+            const previewImg = document.getElementById('preview_img');
+            const previewSizeInfo = document.getElementById('preview_size_info');
+            if (captureEl) captureEl.value = '';
+            if (previewImg) previewImg.src = '#';
+            if (previewSizeInfo) previewSizeInfo.textContent = '';
+            if (preview) preview.classList.add('d-none');
         },
 
         stopWebcam() {
@@ -636,6 +890,9 @@
                 state.stream = null;
             }
             if (video) video.srcObject = null;
+            state.lastFaceBox = null;
+            state.lastLandmarks = null;
+            drawPoseGuideOverlay();
         },
 
         async switchCamera() {
@@ -721,8 +978,7 @@
                 updatePreviewOutput();
 
                 this.stopWebcam();
-                const modal = bootstrap.Modal.getInstance(document.getElementById('webcamModal'));
-                if (modal) modal.hide();
+                hideWebcamModalSafely();
             } finally {
                 if (btnCap) {
                     btnCap.disabled = false;
@@ -804,4 +1060,18 @@
     };
 
     window.MediaMLEnhancer = api;
+
+    // Pastikan kamera selalu berhenti bila modal ditutup via backdrop/ESC atau saat meninggalkan halaman
+    document.addEventListener('DOMContentLoaded', () => {
+        const modalEl = document.getElementById('webcamModal');
+        if (modalEl && !modalEl._mlHideBound) {
+            modalEl._mlHideBound = true;
+            modalEl.addEventListener('hidden.bs.modal', () => {
+                api.stopWebcam();
+            });
+        }
+    });
+    window.addEventListener('beforeunload', () => {
+        api.stopWebcam();
+    });
 })();

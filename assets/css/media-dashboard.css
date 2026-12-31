@@ -478,6 +478,15 @@ body {
     pointer-events: none;
 }
 
+.webcam-pose-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 2;
+}
+
 .webcam-guide-inner {
     position: absolute;
     inset: 16px;
@@ -493,6 +502,7 @@ body {
 
 .webcam-guide-label {
     position: absolute;
+    z-index: 3;
     bottom: 8px;
     left: 50%;
     transform: translateX(-50%);
