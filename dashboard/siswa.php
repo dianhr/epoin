@@ -421,9 +421,9 @@ body { background: #f6f8fb; font-family: 'Segoe UI', system-ui, -apple-system, s
 .student-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .student-name { font-weight: 600; font-size: 0.98rem; color: #1e293b; }
 .student-number { color: #6c757d; font-size: 0.82rem; font-weight: 600; }
-.status-container { display: flex; flex-wrap: wrap; gap: 8px; }
-.status-option { flex: 1; min-width: 80px; }
-.status-btn { width: 100%; padding: 9px 6px; text-align: center; border-radius: 8px; cursor: pointer; transition: background-color 0.15s, color 0.15s, box-shadow 0.15s; border: 2px solid transparent; background-color: #f8f9fa; display: flex; flex-direction: column; align-items: center; justify-content: center; user-select: none; }
+.status-container { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.student-status-badge { font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+.status-btn { width: 100%; padding: 8px 4px; text-align: center; border-radius: 8px; cursor: pointer; transition: background-color 0.15s, color 0.15s, box-shadow 0.15s; border: 2px solid transparent; background-color: #f8f9fa; display: flex; flex-direction: column; align-items: center; justify-content: center; user-select: none; font-size: 0.85rem; }
 .status-btn i { font-size: 1.15rem; margin-bottom: 4px; }
 .status-btn.hadir { color: #28a745; border-color: #c8e6c9; }
 .status-btn.izin { color: #17a2b8; border-color: #b3e5fc; }
@@ -713,7 +713,7 @@ body { background: #f6f8fb; font-family: 'Segoe UI', system-ui, -apple-system, s
         <div class="card card-custom mb-4" id="daftarSiswaCard">
             <div class="card-header bg-white">
                 <h5 class="mb-0">Daftar Siswa</h5>
-                <p class="text-muted small mb-0">Status default <strong>Hadir</strong> &mdash; klik tombol lain jika ada siswa yang tidak hadir</p>
+                <p class="text-muted small mb-0">Semua siswa otomatis <strong>Hadir</strong> &mdash; cukup klik <strong>Sakit / Izin / Alfa / PKL</strong> untuk yang tidak hadir (klik lagi tombol aktif untuk kembali ke Hadir)</p>
             </div>
             <div class="card-body" id="daftarSiswaWrap">
                 <?php
@@ -731,51 +731,32 @@ body { background: #f6f8fb; font-family: 'Segoe UI', system-ui, -apple-system, s
                     $currentStatus = $statusNormMap[$rawSt] ?? 'Hadir';
                 ?>
                 <div class="student-card" data-nama="<?= htmlspecialchars(strtolower($s['nama_siswa'])) ?>">
+                    <input type="hidden" class="student-status-input" name="status[<?= $id ?>]" value="<?= htmlspecialchars($currentStatus) ?>">
                     <div class="student-header">
-                        <span class="student-name"><?= htmlspecialchars($s['nama_siswa']) ?></span>
-                        <span class="student-number">#<?= $no++ ?></span>
+                        <div class="d-flex align-items-center gap-2 min-w-0">
+                            <span class="student-number">#<?= $no++ ?></span>
+                            <span class="student-name text-truncate"><?= htmlspecialchars($s['nama_siswa']) ?></span>
+                        </div>
+                        <span class="student-status-badge bg-success-subtle text-success">✓ Hadir</span>
                     </div>
 
                     <div class="status-container">
-                        <div class="status-option">
-                            <label class="status-btn hadir <?= ($currentStatus === 'Hadir') ? 'active' : '' ?>">
-                                <input type="radio" name="status[<?= $id ?>]" value="Hadir" style="display:none;" <?= ($currentStatus === 'Hadir') ? 'checked' : '' ?>>
-                                <i class="fas fa-check-circle"></i>
-                                <span>Hadir</span>
-                            </label>
-                        </div>
-
-                        <div class="status-option">
-                            <label class="status-btn izin <?= ($currentStatus === 'Izin') ? 'active' : '' ?>">
-                                <input type="radio" name="status[<?= $id ?>]" value="Izin" style="display:none;" <?= ($currentStatus === 'Izin') ? 'checked' : '' ?>>
-                                <i class="fas fa-envelope"></i>
-                                <span>Izin</span>
-                            </label>
-                        </div>
-
-                        <div class="status-option">
-                            <label class="status-btn sakit <?= ($currentStatus === 'Sakit') ? 'active' : '' ?>">
-                                <input type="radio" name="status[<?= $id ?>]" value="Sakit" style="display:none;" <?= ($currentStatus === 'Sakit') ? 'checked' : '' ?>>
-                                <i class="fas fa-procedures"></i>
-                                <span>Sakit</span>
-                            </label>
-                        </div>
-
-                        <div class="status-option">
-                            <label class="status-btn alfa <?= ($currentStatus === 'Alfa') ? 'active' : '' ?>">
-                                <input type="radio" name="status[<?= $id ?>]" value="Alfa" style="display:none;" <?= ($currentStatus === 'Alfa') ? 'checked' : '' ?>>
-                                <i class="fas fa-times-circle"></i>
-                                <span>Alfa</span>
-                            </label>
-                        </div>
-
-                        <div class="status-option">
-                            <label class="status-btn pkl <?= ($currentStatus === 'PKL') ? 'active' : '' ?>">
-                                <input type="radio" name="status[<?= $id ?>]" value="PKL" style="display:none;" <?= ($currentStatus === 'PKL') ? 'checked' : '' ?>>
-                                <i class="fas fa-briefcase"></i>
-                                <span>PKL</span>
-                            </label>
-                        </div>
+                        <button type="button" class="status-btn sakit <?= ($currentStatus === 'Sakit') ? 'active' : '' ?>" data-val="Sakit">
+                            <i class="fas fa-procedures"></i>
+                            <span>Sakit</span>
+                        </button>
+                        <button type="button" class="status-btn izin <?= ($currentStatus === 'Izin') ? 'active' : '' ?>" data-val="Izin">
+                            <i class="fas fa-envelope"></i>
+                            <span>Izin</span>
+                        </button>
+                        <button type="button" class="status-btn alfa <?= ($currentStatus === 'Alfa') ? 'active' : '' ?>" data-val="Alfa">
+                            <i class="fas fa-times-circle"></i>
+                            <span>Alfa</span>
+                        </button>
+                        <button type="button" class="status-btn pkl <?= ($currentStatus === 'PKL') ? 'active' : '' ?>" data-val="PKL">
+                            <i class="fas fa-briefcase"></i>
+                            <span>PKL</span>
+                        </button>
                     </div>
                 </div>
                 <?php endforeach; ?>
@@ -890,11 +871,38 @@ body { background: #f6f8fb; font-family: 'Segoe UI', system-ui, -apple-system, s
     const btnSimpan = document.getElementById('btnSimpanAbsen');
     let isSubmitting = false;
 
-    // 1. Live Counter Rekap Kehadiran (Hadir / Izin / Sakit / Alfa / PKL)
+    // 1. Live Counter Rekap Kehadiran (Default Hadir, cukup toggle Sakit/Izin/Alfa/PKL)
+    const badgeStyles = {
+        Hadir: { cls: 'student-status-badge bg-success-subtle text-success', text: '✓ Hadir', style: '' },
+        Sakit: { cls: 'student-status-badge bg-warning-subtle text-warning-emphasis', text: 'Sakit', style: '' },
+        Izin:  { cls: 'student-status-badge bg-info-subtle text-info-emphasis', text: 'Izin', style: '' },
+        Alfa:  { cls: 'student-status-badge bg-danger-subtle text-danger', text: 'Alfa', style: '' },
+        PKL:   { cls: 'student-status-badge', text: 'PKL', style: 'background:#f3e8ff;color:#6b21a8;' }
+    };
+
+    function applyCardStatus(card, statusVal) {
+        const val = badgeStyles[statusVal] ? statusVal : 'Hadir';
+        const hiddenInp = card.querySelector('.student-status-input');
+        if (hiddenInp) hiddenInp.value = val;
+
+        card.querySelectorAll('.status-btn').forEach(function (btn) {
+            btn.classList.toggle('active', btn.getAttribute('data-val') === val);
+        });
+
+        const badge = card.querySelector('.student-status-badge');
+        if (badge) {
+            const st = badgeStyles[val];
+            badge.className = st.cls;
+            badge.setAttribute('style', st.style);
+            badge.textContent = st.text;
+        }
+    }
+
     function updateRekapCounter() {
         const counts = { Hadir: 0, Izin: 0, Sakit: 0, Alfa: 0, PKL: 0 };
-        document.querySelectorAll('input[type="radio"][name^="status"]:checked').forEach(function (r) {
-            if (counts[r.value] !== undefined) counts[r.value]++;
+        document.querySelectorAll('.student-status-input').forEach(function (inp) {
+            const v = inp.value || 'Hadir';
+            if (counts[v] !== undefined) counts[v]++;
         });
         document.getElementById('cntHadir').textContent = counts.Hadir;
         document.getElementById('cntIzin').textContent = counts.Izin;
@@ -904,18 +912,19 @@ body { background: #f6f8fb; font-family: 'Segoe UI', system-ui, -apple-system, s
     }
 
     if (daftarWrap) {
-        daftarWrap.addEventListener('change', function (e) {
-            const target = e.target;
-            if (target && target.matches('input[type="radio"][name^="status"]')) {
-                const container = target.closest('.status-container');
-                if (container) {
-                    container.querySelectorAll('.status-btn').forEach(function (btn) {
-                        btn.classList.remove('active');
-                    });
-                }
-                if (target.parentElement) target.parentElement.classList.add('active');
-                updateRekapCounter();
-            }
+        daftarWrap.addEventListener('click', function (e) {
+            const btn = e.target.closest('.status-btn');
+            if (!btn) return;
+            const card = btn.closest('.student-card');
+            if (!card) return;
+            const pickedVal = btn.getAttribute('data-val') || 'Hadir';
+            const hiddenInp = card.querySelector('.student-status-input');
+            const currentVal = hiddenInp ? hiddenInp.value : 'Hadir';
+
+            // Klik tombol yang sama lagi -> batal, kembali otomatis ke Hadir
+            const nextVal = (currentVal === pickedVal) ? 'Hadir' : pickedVal;
+            applyCardStatus(card, nextVal);
+            updateRekapCounter();
         });
     }
 
@@ -931,23 +940,12 @@ body { background: #f6f8fb; font-family: 'Segoe UI', system-ui, -apple-system, s
         });
     }
 
-    // Pastikan setiap siswa punya status aktif (default Hadir) & sinkronkan tampilan tombol
-    function syncAllStudentButtons() {
-        document.querySelectorAll('.student-card').forEach(function (card) {
-            let checked = card.querySelector('input[type="radio"][name^="status"]:checked');
-            if (!checked) {
-                checked = card.querySelector('input[type="radio"][value="Hadir"]');
-                if (checked) checked.checked = true;
-            }
-            card.querySelectorAll('.status-btn').forEach(function (btn) {
-                const inp = btn.querySelector('input[type="radio"]');
-                btn.classList.toggle('active', !!(inp && inp.checked));
-            });
-        });
-        updateRekapCounter();
-    }
-
-    syncAllStudentButtons();
+    // Sinkronkan tampilan awal semua kartu siswa (default Hadir)
+    document.querySelectorAll('.student-card').forEach(function (card) {
+        const hiddenInp = card.querySelector('.student-status-input');
+        applyCardStatus(card, hiddenInp ? hiddenInp.value : 'Hadir');
+    });
+    updateRekapCounter();
 
     // 2. Vanilla JS Local Autocomplete (0 KB jQuery UI, 0 AJAX request saat mengetik)
     function initLocalAutocomplete(inputId, hiddenId, listId, items) {
