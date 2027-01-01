@@ -236,6 +236,13 @@ $br_abs_chart_payload = array_map(function ($r) {
                 </button>
             </div>
 
+            <!-- 6c. PANTUN SEMANGAT SMK (SHARED KESISWAAN & KURIKULUM) -->
+            <div class="mt-1">
+                <button type="button" class="kr-sb-link <?= $active_tab === 'pantun' ? 'active' : '' ?>" id="tab-pantun-btn" data-tab="pantun" data-group="pantun" data-bs-toggle="tab" data-bs-target="#tab-pantun" data-title="Manajemen Pantun Penyemangat SMK" title="Pantun Semangat SMK" onclick="onPickKrMenu(this)" style="font-weight:700;">
+                    <i class="bi bi-emoji-smile-fill text-warning"></i> <span>Pantun Semangat</span>
+                </button>
+            </div>
+
             <!-- 7. RAPOR KOSONG / MANUAL (MENU TERPISAH) -->
             <div class="mt-1">
                 <a href="../rapor/rapor_manual.php" class="kr-sb-link" title="Rapor Kosong / Manual" style="font-weight:700;">

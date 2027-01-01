@@ -734,6 +734,7 @@ $tab_titles = [
     'data_siswa' => 'Data Siswa — Daftar Siswa, Kelas & Wali Kelas',
     'guru_favorit' => 'Guru Favorit Bulan Ini — Rekap Pilihan Siswa',
     'kotak_saran'  => 'Kotak Saran Siswa — Bidang Kurikulum',
+    'pantun'       => 'Manajemen Pantun Penyemangat SMK',
     'ews'          => 'Deteksi Presensi Siswa (ML / EWS)',
     'eval_rapor' => 'Evaluasi — Manajemen Rapor',
 ];

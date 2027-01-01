@@ -28,7 +28,7 @@ if ($action === 'load_tab' || $action === 'load_ews') {
     if ($tab === 'beranda') {
         $tab = 'ews';
     }
-    $allowedTabs = ['ews', 'guru', 'siswa', 'osis', 'mpk', 'satgas', 'kegiatan', 'pelanggaran', 'ekstra', 'saran'];
+    $allowedTabs = ['ews', 'guru', 'siswa', 'osis', 'mpk', 'satgas', 'kegiatan', 'pelanggaran', 'ekstra', 'saran', 'pantun'];
     if (!in_array($tab, $allowedTabs, true)) {
         echo json_encode(['status' => 'error', 'message' => 'Modul tidak valid.']);
         exit;

@@ -69,7 +69,7 @@ $allowed_tabs = [
     'rapor', 'spmi', 'rkas',
     'mapel', 'mapel_tingkat', 'kategori_mapel', 'kelas', 'mapping_kelas', 'pengampu', 'jadwal',
     'eval_monitoring', 'eval_semester', 'eval_us', 'eval_praktek', 'eval_leger',
-    'eval_kunci_walas', 'eval_kunci_guru', 'kokurikuler', 'data_siswa', 'guru_favorit', 'kotak_saran', 'ews', 'eval_rapor'
+    'eval_kunci_walas', 'eval_kunci_guru', 'kokurikuler', 'data_siswa', 'guru_favorit', 'kotak_saran', 'pantun', 'ews', 'eval_rapor'
 ];
 
 $active_tab = isset($_GET['tab']) ? trim((string)$_GET['tab']) : 'beranda';

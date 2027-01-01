@@ -42,7 +42,7 @@ $active_tab = isset($_GET['tab']) ? trim((string)$_GET['tab']) : 'ews';
 if ($active_tab === 'beranda') {
     $active_tab = 'ews';
 }
-$allowed_tabs = ['ews', 'guru', 'siswa', 'osis', 'mpk', 'satgas', 'kegiatan', 'pelanggaran', 'ekstra', 'saran'];
+$allowed_tabs = ['ews', 'guru', 'siswa', 'osis', 'mpk', 'satgas', 'kegiatan', 'pelanggaran', 'ekstra', 'saran', 'pantun'];
 if (!in_array($active_tab, $allowed_tabs, true)) {
     $active_tab = 'ews';
 }
@@ -56,6 +56,16 @@ $flash_type = 'success';
 // =================================================================
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
+
+    if (in_array($action, ['pantun_add', 'pantun_edit', 'pantun_toggle', 'pantun_delete'], true)) {
+        require_once dirname(__DIR__, 2) . '/includes/pantun_smk_helper.php';
+        $active_tab = 'pantun';
+        $resP = pantun_smk_handle_post($conn, 'Kesiswaan', $nama_user);
+        if (is_array($resP)) {
+            $flash_type = $resP['type'];
+            $flash_msg  = $resP['msg'];
+        }
+    }
 
     if ($action === 'simpan_pengurus') {
         $org = ($_POST['organisasi'] ?? '') === 'mpk' ? 'mpk' : 'osis';
@@ -441,6 +451,7 @@ $tab_titles = [
     'kegiatan'    => 'Kegiatan Kesiswaan',
     'ekstra'      => 'Manajemen Ekstrakurikuler',
     'saran'       => 'Kotak Saran Siswa',
+    'pantun'      => 'Manajemen Pantun Semangat SMK',
 ];
 $active_title = $tab_titles[$active_tab] ?? 'Dashboard Kesiswaan';
 
@@ -531,6 +542,9 @@ $ksJsVer  = @filemtime(__DIR__ . '/../../assets/js/ks-dashboard.js') ?: time();
                 <?php if (!empty($cnt_saran_baru)): ?>
                 <span class="ks-sb-badge" style="background:#dc2626; color:#fff;"><?= (int)$cnt_saran_baru ?></span>
                 <?php endif; ?>
+            </button>
+            <button type="button" class="ks-sb-link <?= $active_tab === 'pantun' ? 'active' : '' ?>" data-ks-tab="pantun" onclick="activateKsTab('pantun')" title="Manajemen Pantun Penyemangat SMK">
+                <i class="bi bi-emoji-smile-fill text-warning"></i><span>Pantun Semangat</span>
             </button>
 
             <div class="ks-sb-section">Portal &amp; Akses</div>

@@ -5,6 +5,17 @@
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
+    // PANTUN PENYEMANGAT SMK (SHARED KESISWAAN & KURIKULUM)
+    if (in_array($action, ['pantun_add', 'pantun_edit', 'pantun_toggle', 'pantun_delete'], true)) {
+        require_once dirname(__DIR__, 3) . '/includes/pantun_smk_helper.php';
+        $active_tab = 'pantun';
+        $resP = pantun_smk_handle_post($conn, 'Kurikulum', $nama_user);
+        if (is_array($resP)) {
+            $flash_type = $resP['type'];
+            $flash_msg  = $resP['msg'];
+        }
+    }
+
     // 0. KUNCI PENGIRIMAN NILAI WALAS (3 OPSI)
     if ($action === 'kunci_walas_simpan_mode') {
         $active_tab = 'eval_kunci_walas';

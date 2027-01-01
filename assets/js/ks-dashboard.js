@@ -12,6 +12,7 @@ const KS_TAB_TITLES = {
     kegiatan: 'Kegiatan Kesiswaan',
     ekstra: 'Manajemen Ekstrakurikuler',
     saran: 'Kotak Saran Siswa',
+    pantun: 'Manajemen Pantun Semangat SMK',
 };
 
 let ksCurrentTab = (window.KS_INITIAL_TAB || 'ews');
@@ -531,3 +532,30 @@ document.addEventListener('DOMContentLoaded', function () {
         activateKsTab('ews');
     }
 });
+
+// Shared helpers untuk modul Pantun Penyemangat SMK (agar selalu aktif saat lazy-load SPA)
+window.filterPantunTable = function () {
+    const q = (document.getElementById('pantunFilterQ')?.value || '').trim().toLowerCase();
+    const hari = (document.getElementById('pantunFilterHari')?.value || '').trim().toLowerCase();
+    const tema = (document.getElementById('pantunFilterTema')?.value || '').trim().toLowerCase();
+    document.querySelectorAll('#tblPantunSmk tbody tr.pantun-row').forEach(function (tr) {
+        const okQ = !q || (tr.dataset.q || '').indexOf(q) !== -1;
+        const okH = !hari || (tr.dataset.hari || '') === hari;
+        const okT = !tema || (tr.dataset.tema || '') === tema;
+        tr.style.display = (okQ && okH && okT) ? '' : 'none';
+    });
+};
+
+window.openEditPantunModal = function (data) {
+    const idEl = document.getElementById('editPantunId');
+    if (!idEl) return;
+    idEl.value = data.id || '';
+    document.getElementById('editPantunIsi').value = data.isi || '';
+    document.getElementById('editPantunHari').value = data.hari || 'semua';
+    document.getElementById('editPantunTema').value = data.tema || 'Umum';
+    document.getElementById('editPantunAktif').checked = !!data.aktif;
+    const modalEl = document.getElementById('modalEditPantunSmk');
+    if (modalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+};
