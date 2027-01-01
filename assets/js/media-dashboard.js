@@ -540,25 +540,67 @@
                 return;
             }
 
+            let showThumbs = true;
+            const elToggleThumbs = document.getElementById('mdToggleThumbPhotos');
+            if (elToggleThumbs) {
+                if (!elToggleThumbs.dataset.mdBound) {
+                    elToggleThumbs.dataset.mdBound = '1';
+                    try {
+                        if (localStorage.getItem('md_show_thumb_photos') === '0') {
+                            elToggleThumbs.checked = false;
+                        }
+                    } catch (e) {}
+                    elToggleThumbs.addEventListener('change', () => {
+                        try { localStorage.setItem('md_show_thumb_photos', elToggleThumbs.checked ? '1' : '0'); } catch (e) {}
+                        renderTabel();
+                    });
+                }
+                showThumbs = elToggleThumbs.checked;
+            }
+
+            const isDesktop = window.matchMedia('(min-width: 768px)').matches;
+            if (!window._mdViewportListenerBound) {
+                window._mdViewportListenerBound = true;
+                const mq = window.matchMedia('(min-width: 768px)');
+                if (mq && typeof mq.addEventListener === 'function') {
+                    mq.addEventListener('change', () => {
+                        if (document.getElementById('tabel_siswa_body')) renderTabel();
+                    });
+                }
+            }
+
+            const avatarPalette = ['#059669', '#0284c7', '#7c3aed', '#d97706', '#dc2626', '#0f766e', '#2563eb'];
+            const makeAvatar = (namaRaw, idRaw, sizePx) => {
+                const parts = String(namaRaw || 'S').trim().split(/\s+/).filter(Boolean);
+                const ini = escapeHtml(parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : String(namaRaw || 'S').trim().slice(0, 2).toUpperCase());
+                const bg = avatarPalette[Math.abs(Number(idRaw || 0)) % avatarPalette.length];
+                return `<span style="display:inline-flex;align-items:center;justify-content:center;width:${sizePx}px;height:${sizePx}px;border-radius:10px;background:${bg};color:#fff;font-weight:800;font-size:0.8rem;" title="Klik untuk melihat foto asli">${ini}</span>`;
+            };
+
             let tHtml = '';
             let cHtml = '';
             dataTampil.forEach((s) => {
-                const imgSrc = escapeHtml(s.full_img_path);
+                const fullSrc = escapeHtml(s.full_img_path);
+                const thumbSrc = escapeHtml(s.thumb_img_path || s.full_img_path);
                 const nama = escapeHtml(s.nama_siswa);
                 const nis = escapeHtml(s.nis || '-');
                 const nisn = escapeHtml(s.nisn || '-');
                 const kelas = escapeHtml(s.kelas || '-');
                 const idSw = escapeHtml(s.id_siswa);
 
-                tHtml += `
+                if (isDesktop) {
+                    const thumbEl = showThumbs
+                        ? `<img src="${thumbSrc}" alt="Lihat foto ${nama}" loading="lazy" decoding="async" class="img-thumbnail" style="width: 50px; height: 50px; object-fit: cover;" onerror="this.onerror=null;this.src='${fullSrc}';">`
+                        : makeAvatar(s.nama_siswa, s.id_siswa, 46);
+                    tHtml += `
                     <tr>
                         <td>${nis}</td>
                         <td>${nisn}</td>
                         <td class="fw-semibold text-dark">${nama}</td>
                         <td><span class="badge bg-success-subtle text-success border border-success-subtle">${kelas}</span></td>
                         <td class="text-center">
-                            <button type="button" class="foto-preview-trigger p-0 border-0 bg-transparent" data-bs-toggle="modal" data-bs-target="#fotoPreviewModal" data-foto-src="${imgSrc}" data-foto-nama="${nama}">
-                                <img src="${imgSrc}" alt="Lihat foto ${nama}" class="img-thumbnail" style="width: 50px; height: 50px; object-fit: cover;">
+                            <button type="button" class="foto-preview-trigger p-0 border-0 bg-transparent" data-bs-toggle="modal" data-bs-target="#fotoPreviewModal" data-foto-src="${fullSrc}" data-foto-nama="${nama}">
+                                ${thumbEl}
                             </button>
                         </td>
                         <td class="text-center text-nowrap">
@@ -572,12 +614,15 @@
                             </div>
                         </td>
                     </tr>`;
-
-                cHtml += `
+                } else {
+                    const cardThumbEl = showThumbs
+                        ? `<img src="${thumbSrc}" alt="Foto ${nama}" loading="lazy" decoding="async" class="md-foto-thumb" onerror="this.onerror=null;this.src='${fullSrc}';">`
+                        : makeAvatar(s.nama_siswa, s.id_siswa, 54);
+                    cHtml += `
                     <div class="md-foto-card">
                         <div class="md-foto-card-top">
-                            <button type="button" class="foto-preview-trigger p-0 border-0 bg-transparent flex-shrink-0" data-bs-toggle="modal" data-bs-target="#fotoPreviewModal" data-foto-src="${imgSrc}" data-foto-nama="${nama}">
-                                <img src="${imgSrc}" alt="Foto ${nama}" class="md-foto-thumb">
+                            <button type="button" class="foto-preview-trigger p-0 border-0 bg-transparent flex-shrink-0" data-bs-toggle="modal" data-bs-target="#fotoPreviewModal" data-foto-src="${fullSrc}" data-foto-nama="${nama}">
+                                ${cardThumbEl}
                             </button>
                             <div class="md-foto-info">
                                 <div class="md-foto-name">${nama}</div>
@@ -598,10 +643,11 @@
                             </button>
                         </div>
                     </div>`;
+                }
             });
 
-            tabelBody.innerHTML = tHtml;
-            if (cardList) cardList.innerHTML = cHtml;
+            tabelBody.innerHTML = isDesktop ? tHtml : '';
+            if (cardList) cardList.innerHTML = isDesktop ? '' : cHtml;
             updatePaginationButtons(totalHalaman);
         }
 

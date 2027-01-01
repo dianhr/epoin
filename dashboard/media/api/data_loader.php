@@ -213,8 +213,10 @@ if ($needDaftar) {
         while ($s = $siswa_foto->fetch_assoc()) {
             $resolvedUrl = media_resolve_foto_url($s['foto_siswa'] ?? '');
             if ($resolvedUrl === '') continue;
+            $fotoRelClean = ltrim(str_replace('\\', '/', trim((string)($s['foto_siswa'] ?? ''))), '/');
             $s['jurusan'] = $kelas_to_jurusan[$s['kelas']] ?? media_extract_jurusan($s['kelas'] ?? '');
             $s['full_img_path'] = $resolvedUrl;
+            $s['thumb_img_path'] = '../../pages/api/siswa_thumb.php?f=' . rawurlencode($fotoRelClean);
             $all_siswa_foto[] = $s;
         }
     }

@@ -2,6 +2,12 @@
                 <div class="pw-panel-head">
                     <h5 class="pw-panel-title"><i class="bi bi-images text-warning"></i>Daftar Foto Siswa Tersimpan</h5>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <div class="form-check form-switch mb-0 small me-1">
+                            <input class="form-check-input" type="checkbox" id="mdToggleThumbPhotos" checked>
+                            <label class="form-check-label fw-semibold text-muted" for="mdToggleThumbPhotos">
+                                <i class="bi bi-image me-1"></i>Tampilkan Foto
+                            </label>
+                        </div>
                         <button type="button" class="btn btn-sm btn-outline-success rounded-pill fw-semibold px-3" onclick="window.loadMediaTab('optimasi')">
                             <i class="bi bi-aspect-ratio me-1"></i>Optimasi / Resize Foto Lama
                         </button>
