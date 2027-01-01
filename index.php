@@ -3,8 +3,14 @@ error_reporting(E_ALL);
 ini_set('display_errors', 0);
 ini_set('log_errors', 1);
 
-session_start();
-require_once 'config/koneksi.php';
+$isAjaxRequest = (
+    ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && in_array($_POST['action'], ['verify_nis', 'send_chat'], true))
+    || ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['action']) && $_GET['action'] === 'get_chats')
+);
+
+if ($isAjaxRequest) {
+    require_once 'config/koneksi.php';
+}
 
 // AJAX HANDLER - VERIFY NIS
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'verify_nis') {
@@ -85,15 +91,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['action']) && $_GET['act
 }
 
 // HELPER FUNCTIONS
-function getYouTubeEmbedUrl(?string $url): ?string {
+function getYouTubeVideoId(?string $url): ?string {
     if ($url === null) return null;
-    // Regex to capture video ID from various YouTube URL formats
     $regex = '/(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/\n\s]+\/\S+\/|(?:v|e(?:mbed)?)\/|\S*?[?&]v=)|youtu\.be\/)([a-zA-Z0-9_-]{11})/';
     if (preg_match($regex, $url, $matches)) {
-        // Return embed URL with parameters for better viewing
-        return 'https://www.youtube.com/embed/' . $matches[1] . '?autoplay=0&controls=1&showinfo=0&rel=0';
+        return $matches[1];
     }
     return null;
+}
+function getYouTubeEmbedUrl(?string $url): ?string {
+    $id = getYouTubeVideoId($url);
+    return $id ? ('https://www.youtube.com/embed/' . $id . '?autoplay=1&controls=1&rel=0') : null;
+}
+function mediaThumbUrl(string $relPath, int $width = 480): string {
+    $clean = ltrim(str_replace('\\', '/', trim($relPath)), '/');
+    return 'api/media_thumb.php?f=' . rawurlencode($clean) . '&w=' . $width;
 }
 function isMp4Url(?string $url): bool {
     if ($url === null) return false;
@@ -127,65 +139,99 @@ function normalizeBeritaImage(?string $gambar): ?string {
     return null;
 }
 
-// AMBIL DATA
-$forums = [];
-if ($conn) {
-    $forumList = $conn->query("SELECT * FROM tb_forum_topik ORDER BY id_topik ASC");
-    if ($forumList) { while($row = $forumList->fetch_assoc()) { $forums[] = $row; } }
-}
+// AMBIL DATA PUBLIK (DENGAN FILE CACHE 3 MENIT AGAR TIDAK MEMBEBANI MYSQL)
+$cacheDir = __DIR__ . '/uploads/_thumb_cache';
+$cacheFile = $cacheDir . '/index_public_cache.json';
+$cacheTtl = 180; // 3 menit
+$bypassCache = isset($_GET['nocache']) && $_GET['nocache'] === '1';
+
 $beritaList = [];
-if ($conn) {
-    $berita = $conn->query("SELECT id_berita, judul, isi, gambar, video_url, created_at FROM berita WHERE status = 'publish' ORDER BY created_at DESC LIMIT 6");
-    if ($berita) { while($row = $berita->fetch_assoc()) { $beritaList[] = $row; } }
-}
 $sliderFoto = [];
-$kelasNamaById = [];
-if ($conn) {
-    $resK = $conn->query("SELECT id_kelas, nama_kelas FROM tb_kelas");
-    if ($resK) { while ($rK = $resK->fetch_assoc()) { $kelasNamaById[(string)$rK['id_kelas']] = $rK['nama_kelas']; } }
-}
-if ($conn) {
-    $resultSlider = @$conn->query("SELECT a.foto_kondisi, k.id_kelas, k.nama_kelas, a.created_at FROM absensi a INNER JOIN tb_siswa s ON a.id_siswa = s.id_siswa INNER JOIN tb_kelas k ON s.id_kelas = k.id_kelas WHERE a.foto_kondisi IS NOT NULL AND a.foto_kondisi != '' ORDER BY a.created_at DESC LIMIT 300");
-    if ($resultSlider) {
-        $seenKelas = [];
-        while ($row = $resultSlider->fetch_assoc()) {
-            $idKelas = (string)$row['id_kelas'];
-            if (isset($seenKelas[$idKelas])) continue;
-            $fotoPath = normalizeFotoPath($row['foto_kondisi']);
-            if (!is_file(__DIR__ . '/' . $fotoPath)) continue;
-            $seenKelas[$idKelas] = true;
-            $namaKelasFinal = getFinalNamaKelas($fotoPath, $row['nama_kelas'], $kelasNamaById);
-            $sliderFoto[] = ['foto_kondisi' => $fotoPath, 'nama_siswa' => $namaKelasFinal, 'created_at' => $row['created_at']];
-            if (count($sliderFoto) >= 15) break;
-        }
-    }
-}
-// Fallback: ambil foto terbaru langsung dari folder uploads/fotokelas/ jika query absensi kosong
-if (empty($sliderFoto) && is_dir(__DIR__ . '/uploads/fotokelas')) {
-    $files = glob(__DIR__ . '/uploads/fotokelas/*.{jpg,jpeg,png,webp,JPG,JPEG,PNG}', GLOB_BRACE) ?: [];
-    usort($files, function ($a, $b) { return filemtime($b) <=> filemtime($a); });
-    foreach (array_slice($files, 0, 12) as $fAbs) {
-        $rel = 'uploads/fotokelas/' . basename($fAbs);
-        $namaK = getFinalNamaKelas($rel, 'Kondisi Kelas', $kelasNamaById);
-        $sliderFoto[] = [
-            'foto_kondisi' => $rel,
-            'nama_siswa'   => $namaK,
-            'created_at'   => date('Y-m-d H:i:s', (int)@filemtime($fAbs)),
-        ];
-    }
-}
 $pengumumanList = [];
-if ($conn) {
-    // Ambil 5 pengumuman terbaru yang statusnya 'publish' dan belum kedaluwarsa
-    // Mengambil hanya 1 pengumuman paling akhir dari tabel 'berita' dengan kategori 'pengumuman'
-    $pengumumanResult = $conn->query("SELECT isi FROM berita WHERE status = 'publish' AND kategori = 'pengumuman' ORDER BY created_at DESC LIMIT 1");
-    if ($pengumumanResult) {
-        while($row = $pengumumanResult->fetch_assoc()) {
-            // Ambil isi pengumuman dan bersihkan dari tag HTML
-            $pengumumanList[] = strip_tags($row['isi']);
-        }
+$loadedFromCache = false;
+
+if (!$bypassCache && is_file($cacheFile) && (time() - (int)@filemtime($cacheFile)) < $cacheTtl) {
+    $cachedJson = @file_get_contents($cacheFile);
+    $cachedData = $cachedJson ? @json_decode($cachedJson, true) : null;
+    if (is_array($cachedData) && isset($cachedData['beritaList'], $cachedData['sliderFoto'], $cachedData['pengumumanList'])) {
+        $beritaList = $cachedData['beritaList'];
+        $sliderFoto = $cachedData['sliderFoto'];
+        $pengumumanList = $cachedData['pengumumanList'];
+        $loadedFromCache = true;
     }
 }
+
+if (!$loadedFromCache) {
+    require_once 'config/koneksi.php';
+
+    if ($conn) {
+        $berita = $conn->query("SELECT id_berita, judul, isi, gambar, video_url, created_at FROM berita WHERE status = 'publish' ORDER BY created_at DESC LIMIT 6");
+        if ($berita) { while($row = $berita->fetch_assoc()) { $beritaList[] = $row; } }
+    }
+    $kelasNamaById = [];
+    if ($conn) {
+        $resK = $conn->query("SELECT id_kelas, nama_kelas FROM tb_kelas");
+        if ($resK) { while ($rK = $resK->fetch_assoc()) { $kelasNamaById[(string)$rK['id_kelas']] = $rK['nama_kelas']; } }
+    }
+    $maxKelasSlider = max(54, count($kelasNamaById));
+    if ($conn) {
+        $resultSlider = @$conn->query("SELECT a.foto_kondisi, MAX(k.id_kelas) AS id_kelas, MAX(k.nama_kelas) AS nama_kelas, MAX(a.created_at) AS created_at FROM absensi a INNER JOIN tb_siswa s ON a.id_siswa = s.id_siswa INNER JOIN tb_kelas k ON s.id_kelas = k.id_kelas WHERE a.foto_kondisi IS NOT NULL AND a.foto_kondisi != '' GROUP BY a.foto_kondisi ORDER BY created_at DESC LIMIT 300");
+        if ($resultSlider) {
+            $seenKelas = [];
+            while ($row = $resultSlider->fetch_assoc()) {
+                $idKelas = (string)$row['id_kelas'];
+                if (isset($seenKelas[$idKelas])) continue;
+                $fotoPath = normalizeFotoPath($row['foto_kondisi']);
+                if (!is_file(__DIR__ . '/' . $fotoPath)) continue;
+                $seenKelas[$idKelas] = true;
+                $namaKelasFinal = getFinalNamaKelas($fotoPath, $row['nama_kelas'], $kelasNamaById);
+                $sliderFoto[] = ['foto_kondisi' => $fotoPath, 'nama_siswa' => $namaKelasFinal, 'created_at' => $row['created_at']];
+                if (count($sliderFoto) >= $maxKelasSlider) break;
+            }
+        }
+    }
+    // Fallback: ambil foto terbaru per kelas langsung dari folder uploads/fotokelas/ jika query absensi kosong
+    if (empty($sliderFoto) && is_dir(__DIR__ . '/uploads/fotokelas')) {
+        $files = glob(__DIR__ . '/uploads/fotokelas/*.{jpg,jpeg,png,webp,JPG,JPEG,PNG}', GLOB_BRACE) ?: [];
+        usort($files, function ($a, $b) { return filemtime($b) <=> filemtime($a); });
+        $seenFallback = [];
+        foreach ($files as $fAbs) {
+            $rel = 'uploads/fotokelas/' . basename($fAbs);
+            $namaK = getFinalNamaKelas($rel, 'Kondisi Kelas', $kelasNamaById);
+            if ($namaK !== 'Kondisi Kelas' && isset($seenFallback[$namaK])) continue;
+            $seenFallback[$namaK] = true;
+            $sliderFoto[] = [
+                'foto_kondisi' => $rel,
+                'nama_siswa'   => $namaK,
+                'created_at'   => date('Y-m-d H:i:s', (int)@filemtime($fAbs)),
+            ];
+            if (count($sliderFoto) >= $maxKelasSlider) break;
+        }
+    }
+    if ($conn) {
+        $pengumumanResult = $conn->query("SELECT isi FROM berita WHERE status = 'publish' AND kategori = 'pengumuman' ORDER BY created_at DESC LIMIT 1");
+        if ($pengumumanResult) {
+            while($row = $pengumumanResult->fetch_assoc()) {
+                $pengumumanList[] = strip_tags($row['isi']);
+            }
+        }
+    }
+
+    if (!is_dir($cacheDir)) {
+        @mkdir($cacheDir, 0755, true);
+    }
+    @file_put_contents($cacheFile, json_encode([
+        'beritaList' => $beritaList,
+        'sliderFoto' => $sliderFoto,
+        'pengumumanList' => $pengumumanList,
+    ], JSON_UNESCAPED_UNICODE), LOCK_EX);
+}
+
+$hasLogo = is_file(__DIR__ . '/assets/logo.png');
+$hasJabar = is_file(__DIR__ . '/assets/jabar.png');
+$logoThumb = $hasLogo ? mediaThumbUrl('assets/logo.png', 96) : '';
+$jabarThumb = $hasJabar ? mediaThumbUrl('assets/jabar.png', 96) : '';
+$transparentGif = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 $placeholderImg = 'data:image/svg+xml;utf8,' . rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop offset="0%" stop-color="#04332a"/><stop offset="60%" stop-color="#065f46"/><stop offset="100%" stop-color="#0f766e"/></linearGradient></defs><rect width="400" height="200" fill="url(#g)"/><g fill="white" opacity="0.95" text-anchor="middle" font-family="Inter,Arial,sans-serif"><text x="200" y="92" font-size="34" font-weight="bold" fill="#fef3c7">E-POIN</text><text x="200" y="122" font-size="13" opacity="0.9">SMK Negeri 1 Cikampek</text><text x="200" y="144" font-size="10" fill="#fbbf24">Gapura Pancawaluya Jawa Barat</text></g></svg>');
 ?>
 <!DOCTYPE html>
@@ -202,12 +248,14 @@ $placeholderImg = 'data:image/svg+xml;utf8,' . rawurlencode('<svg xmlns="http://
     <meta name="apple-mobile-web-app-title" content="E-Poin">
     <link rel="icon" type="image/png" href="assets/logo.png">
     <link rel="apple-touch-icon" href="assets/logo.png">
-    <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="preconnect" href="https://i.ytimg.com" crossorigin>
+    <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
     <style>
         body {
             font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -252,11 +300,11 @@ $placeholderImg = 'data:image/svg+xml;utf8,' . rawurlencode('<svg xmlns="http://
         <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex justify-between items-center gap-4">
             <a href="index.php" class="flex items-center gap-3 group">
                 <div class="flex items-center gap-1.5">
-                    <?php if (file_exists(__DIR__ . '/assets/jabar.png')): ?>
-                        <img src="assets/jabar.png" alt="Jawa Barat" class="w-8 h-8 object-contain">
+                    <?php if ($hasJabar): ?>
+                        <img src="<?= htmlspecialchars($jabarThumb) ?>" alt="Jawa Barat" width="32" height="32" decoding="async" class="w-8 h-8 object-contain" onerror="this.onerror=null;this.src='assets/jabar.png';">
                     <?php endif; ?>
-                    <?php if (file_exists(__DIR__ . '/assets/logo.png')): ?>
-                        <img src="assets/logo.png" alt="SMKN 1 Cikampek" class="w-9 h-9 object-contain">
+                    <?php if ($hasLogo): ?>
+                        <img src="<?= htmlspecialchars($logoThumb) ?>" alt="SMKN 1 Cikampek" width="36" height="36" decoding="async" class="w-9 h-9 object-contain" onerror="this.onerror=null;this.src='assets/logo.png';">
                     <?php endif; ?>
                 </div>
                 <div class="leading-tight">
@@ -412,7 +460,12 @@ $placeholderImg = 'data:image/svg+xml;utf8,' . rawurlencode('<svg xmlns="http://
                             Foto <span id="heroSlideIndex">1</span>/<span id="heroSlideTotal"><?= count($sliderFoto) ?></span>
                         </div>
                     </div>
-                    <div class="relative overflow-hidden bg-emerald-950" style="height: 420px;">
+                    <div id="heroSliderStage" class="relative overflow-hidden bg-emerald-950" style="height: 420px;">
+                        <?php if (count($sliderFoto) > 1): ?>
+                        <div class="absolute top-3.5 left-3.5 z-20 w-11 h-11 inline-flex items-center justify-center bg-emerald-950/75 backdrop-blur-sm text-amber-200 border border-white/20 text-lg font-extrabold rounded-full shadow-md tabular-nums pointer-events-none" title="Waktu tayang foto berikutnya">
+                            <span id="heroSlideCountdown">5</span>
+                        </div>
+                        <?php endif; ?>
                         <?php if (empty($sliderFoto)): ?>
                             <div class="w-full h-full flex flex-col items-center justify-center text-emerald-100/80 p-6 text-center">
                                 <i class="fas fa-images text-4xl mb-2 opacity-50"></i>
@@ -420,12 +473,29 @@ $placeholderImg = 'data:image/svg+xml;utf8,' . rawurlencode('<svg xmlns="http://
                             </div>
                         <?php else: ?>
                         <?php foreach ($sliderFoto as $i => $foto): ?>
-                        <?php $active = $i === 0 ? 'opacity-100' : 'opacity-0'; ?>
+                        <?php
+                            $active = $i === 0 ? 'opacity-100' : 'opacity-0';
+                            $slideThumb = mediaThumbUrl($foto['foto_kondisi'], 900);
+                            $slideOrig = $foto['foto_kondisi'];
+                        ?>
                         <div class="slide absolute inset-0 transition-opacity duration-700 <?= $active ?>">
-                            <img src="<?= htmlspecialchars($foto['foto_kondisi']) ?>"
+                            <?php if ($i === 0): ?>
+                            <img src="<?= htmlspecialchars($slideThumb) ?>"
+                                 data-orig="<?= htmlspecialchars($slideOrig) ?>"
                                  alt="<?= htmlspecialchars($foto['nama_siswa']) ?>"
+                                 fetchpriority="high"
+                                 decoding="async"
                                  class="w-full h-full object-cover"
-                                 onerror="this.onerror=null;this.src='<?= $placeholderImg ?>';">
+                                 onerror="if(this.dataset.orig && this.src.indexOf('media_thumb.php')!==-1){this.src=this.dataset.orig;return;}this.onerror=null;this.src='<?= $placeholderImg ?>';">
+                            <?php else: ?>
+                            <img src="<?= $transparentGif ?>"
+                                 data-src="<?= htmlspecialchars($slideThumb) ?>"
+                                 data-orig="<?= htmlspecialchars($slideOrig) ?>"
+                                 alt="<?= htmlspecialchars($foto['nama_siswa']) ?>"
+                                 decoding="async"
+                                 class="w-full h-full object-cover"
+                                 onerror="if(this.dataset.orig && this.src.indexOf('media_thumb.php')!==-1){this.src=this.dataset.orig;return;}this.onerror=null;this.src='<?= $placeholderImg ?>';">
+                            <?php endif; ?>
                             <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-emerald-950/85 via-emerald-950/35 to-transparent p-6">
                                 <span class="inline-flex items-center gap-1.5 bg-amber-400/90 text-emerald-950 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full mb-1.5">
                                     <i class="fas fa-school text-[10px]"></i> Kondisi Kelas
@@ -457,13 +527,23 @@ $placeholderImg = 'data:image/svg+xml;utf8,' . rawurlencode('<svg xmlns="http://
                         </div>
                     </div>
                     <div class="p-3 flex-1 flex flex-col justify-between gap-3">
-                        <div class="w-full flex-1 min-h-[240px] rounded-xl overflow-hidden bg-slate-900">
-                            <iframe
-                                src="https://www.youtube.com/embed/gI2ZQHgkD4Y?rel=0"
-                                class="w-full h-full min-h-[240px] border-0"
-                                title="YouTube SMKN 1 Cikampek"
-                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                                allowfullscreen></iframe>
+                        <div class="w-full flex-1 min-h-[240px] rounded-xl overflow-hidden bg-slate-900 relative">
+                            <button type="button"
+                                    class="yt-facade group relative w-full h-full min-h-[240px] block bg-slate-900 border-0 p-0 cursor-pointer text-left"
+                                    data-yt-id="gI2ZQHgkD4Y"
+                                    data-yt-title="YouTube SMKN 1 Cikampek"
+                                    aria-label="Putar Video YouTube SMKN 1 Cikampek">
+                                <img src="https://i.ytimg.com/vi/gI2ZQHgkD4Y/hqdefault.jpg"
+                                     alt="Video YouTube SMKN 1 Cikampek"
+                                     loading="lazy"
+                                     decoding="async"
+                                     class="w-full h-full min-h-[240px] object-cover opacity-90 group-hover:opacity-100 group-hover:scale-105 transition duration-300">
+                                <span class="absolute inset-0 bg-black/25 group-hover:bg-black/15 transition flex items-center justify-center">
+                                    <span class="w-14 h-10 rounded-xl bg-red-600 group-hover:bg-red-500 text-white shadow-xl flex items-center justify-center transition">
+                                        <i class="fas fa-play text-base ml-0.5"></i>
+                                    </span>
+                                </span>
+                            </button>
                         </div>
                         <a href="https://www.youtube.com/watch?v=gI2ZQHgkD4Y" target="_blank" rel="noopener noreferrer"
                            class="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition">
@@ -499,30 +579,44 @@ $placeholderImg = 'data:image/svg+xml;utf8,' . rawurlencode('<svg xmlns="http://
                     <?php foreach($beritaList as $b):
                         $imgPath = normalizeBeritaImage($b['gambar'] ?? null);
                         $imgSrc = $imgPath !== null ? $imgPath : $placeholderImg;
+                        $imgThumbSrc = $imgPath !== null ? mediaThumbUrl($imgPath, 480) : $placeholderImg;
                         $isLocalImg = $imgPath !== null;
 
-                        $videoEmbedUrl = getYouTubeEmbedUrl($b['video_url'] ?? null);
+                        $ytVideoId = getYouTubeVideoId($b['video_url'] ?? null);
                         $isMp4 = isMp4Url($b['video_url'] ?? null);
                     ?>
                     <article class="bg-white rounded-2xl border border-[#e5e7df] overflow-hidden news-card flex flex-col">
                         <div class="relative w-full h-44 bg-slate-100 overflow-hidden">
-                            <?php if ($videoEmbedUrl): ?>
-                                <iframe src="<?= htmlspecialchars($videoEmbedUrl) ?>"
-                                        class="w-full h-44"
-                                        frameborder="0"
-                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                        allowfullscreen>
-                                </iframe>
+                            <?php if ($ytVideoId): ?>
+                                <button type="button"
+                                        class="yt-facade group relative w-full h-44 block bg-slate-900 border-0 p-0 cursor-pointer"
+                                        data-yt-id="<?= htmlspecialchars($ytVideoId) ?>"
+                                        data-yt-title="<?= htmlspecialchars($b['judul']) ?>"
+                                        aria-label="Putar video <?= htmlspecialchars($b['judul']) ?>">
+                                    <img src="https://i.ytimg.com/vi/<?= htmlspecialchars($ytVideoId) ?>/hqdefault.jpg"
+                                         alt="<?= htmlspecialchars($b['judul']) ?>"
+                                         loading="lazy"
+                                         decoding="async"
+                                         class="w-full h-44 object-cover opacity-90 group-hover:opacity-100 transition">
+                                    <span class="absolute inset-0 bg-black/25 group-hover:bg-black/15 transition flex items-center justify-center">
+                                        <span class="w-12 h-9 rounded-xl bg-red-600 group-hover:bg-red-500 text-white shadow-lg flex items-center justify-center transition">
+                                            <i class="fas fa-play text-sm ml-0.5"></i>
+                                        </span>
+                                    </span>
+                                </button>
                             <?php elseif ($isMp4): ?>
-                                <video controls class="w-full h-44 object-cover">
+                                <video controls preload="none" class="w-full h-44 object-cover">
                                     <source src="<?= htmlspecialchars($b['video_url']) ?>" type="video/mp4">
                                     Browser Anda tidak mendukung tag video.
                                 </video>
                             <?php else: ?>
-                            <img src="<?= htmlspecialchars($imgSrc) ?>"
+                            <img src="<?= htmlspecialchars($imgThumbSrc) ?>"
+                                 <?= $isLocalImg ? 'data-orig="' . htmlspecialchars($imgSrc) . '"' : '' ?>
                                  alt="<?= htmlspecialchars($b['judul']) ?>"
+                                 loading="lazy"
+                                 decoding="async"
                                  class="w-full h-44 object-cover"
-                                 <?= $isLocalImg ? 'onerror="this.onerror=null;this.src=\'' . $placeholderImg . '\';"' : '' ?>>
+                                 <?= $isLocalImg ? 'onerror="if(this.dataset.orig && this.src.indexOf(\'media_thumb.php\')!==-1){this.src=this.dataset.orig;return;}this.onerror=null;this.src=\'' . $placeholderImg . '\';"' : '' ?>>
                             <?php endif; ?>
                         </div>
                         <div class="p-4 sm:p-5 flex flex-col flex-grow">
@@ -553,8 +647,8 @@ $placeholderImg = 'data:image/svg+xml;utf8,' . rawurlencode('<svg xmlns="http://
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div>
                     <div class="flex items-center gap-2.5 mb-3">
-                        <?php if (file_exists(__DIR__ . '/assets/logo.png')): ?>
-                            <img src="assets/logo.png" alt="Logo" class="w-8 h-8 object-contain bg-white rounded-lg p-1">
+                        <?php if ($hasLogo): ?>
+                            <img src="<?= htmlspecialchars($logoThumb) ?>" alt="Logo" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 object-contain bg-white rounded-lg p-1" onerror="this.onerror=null;this.src='assets/logo.png';">
                         <?php endif; ?>
                         <h4 class="font-extrabold text-base text-white">E-POIN SMKN 1 Cikampek</h4>
                     </div>
@@ -587,7 +681,7 @@ $placeholderImg = 'data:image/svg+xml;utf8,' . rawurlencode('<svg xmlns="http://
     <!-- NATIVE ANDROID INSTALL BOTTOM BANNER (PWA) -->
     <div id="androidInstallBanner" class="hidden fixed inset-x-3 bottom-3 sm:left-auto sm:right-5 sm:bottom-5 sm:max-w-sm z-50">
         <div class="bg-emerald-950 text-white rounded-2xl shadow-2xl border border-amber-400/40 p-3.5 flex items-center gap-3">
-            <img src="assets/logo.png" alt="E-Poin" class="w-12 h-12 rounded-xl bg-white p-1.5 object-contain flex-shrink-0 shadow">
+            <img src="<?= htmlspecialchars($logoThumb ?: 'assets/logo.png') ?>" alt="E-Poin" width="48" height="48" loading="lazy" decoding="async" class="w-12 h-12 rounded-xl bg-white p-1.5 object-contain flex-shrink-0 shadow">
             <div class="flex-1 min-w-0">
                 <div class="text-xs font-extrabold text-amber-300 uppercase tracking-wider leading-tight">Aplikasi Android</div>
                 <div class="text-sm font-bold text-white truncate">E-Poin SMKN 1 Cikampek</div>
@@ -609,7 +703,7 @@ $placeholderImg = 'data:image/svg+xml;utf8,' . rawurlencode('<svg xmlns="http://
         <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
             <div class="bg-gradient-to-r from-emerald-900 to-teal-800 text-white px-5 py-4 flex items-center justify-between border-b-2 border-amber-400">
                 <div class="flex items-center gap-2.5">
-                    <img src="assets/logo.png" alt="E-Poin" class="w-8 h-8 rounded-lg bg-white p-1 object-contain">
+                    <img src="<?= htmlspecialchars($logoThumb ?: 'assets/logo.png') ?>" alt="E-Poin" width="32" height="32" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg bg-white p-1 object-contain">
                     <div>
                         <div class="font-extrabold text-sm">Install E-Poin di HP Anda</div>
                         <div class="text-[11px] text-emerald-200">Tampilan penuh seperti aplikasi native Android</div>
@@ -640,9 +734,86 @@ $placeholderImg = 'data:image/svg+xml;utf8,' . rawurlencode('<svg xmlns="http://
         </div>
     </div>
 
-    <script src="assets/js/script.js"></script>
     <script>
     (function () {
+        // 1. SLIDER KONDISI KELAS (Lazy-load per slide + counter 5 -> 0 ringan 1 FPS + pause saat hover)
+        const slides = Array.from(document.querySelectorAll('.slide'));
+        const heroIndexEl = document.getElementById('heroSlideIndex');
+        const sliderStage = document.getElementById('heroSliderStage');
+        const countdownEl = document.getElementById('heroSlideCountdown');
+        const SLIDE_SECONDS = 5;
+        let currentSlide = 0;
+        let remainingSec = SLIDE_SECONDS;
+        let isHovered = false;
+
+        function ensureSlideLoaded(idx) {
+            if (!slides[idx]) return;
+            const img = slides[idx].querySelector('img[data-src]');
+            if (img && img.dataset.src) {
+                img.src = img.dataset.src;
+                img.removeAttribute('data-src');
+            }
+        }
+
+        function updateCountdownUi() {
+            if (countdownEl) countdownEl.textContent = String(remainingSec);
+        }
+
+        function goToSlide(idx) {
+            if (slides.length <= 1) return;
+            const target = ((idx % slides.length) + slides.length) % slides.length;
+            ensureSlideLoaded(target);
+            ensureSlideLoaded((target + 1) % slides.length);
+
+            slides[currentSlide].classList.remove('opacity-100');
+            slides[currentSlide].classList.add('opacity-0');
+            currentSlide = target;
+            slides[currentSlide].classList.add('opacity-100');
+            slides[currentSlide].classList.remove('opacity-0');
+            if (heroIndexEl) heroIndexEl.textContent = String(currentSlide + 1);
+
+            remainingSec = SLIDE_SECONDS;
+            updateCountdownUi();
+        }
+
+        window.nextSlide = function () { goToSlide(currentSlide + 1); };
+        window.prevSlide = function () { goToSlide(currentSlide - 1); };
+
+        if (slides.length > 1) {
+            if (sliderStage) {
+                sliderStage.addEventListener('mouseenter', function () { isHovered = true; });
+                sliderStage.addEventListener('mouseleave', function () { isHovered = false; });
+            }
+            // Preload hanya slide ke-2 setelah halaman idle
+            setTimeout(function () { ensureSlideLoaded(1); }, 1200);
+            setInterval(function () {
+                if (document.hidden || isHovered) return;
+                remainingSec -= 1;
+                if (remainingSec < 0) {
+                    goToSlide(currentSlide + 1);
+                } else {
+                    updateCountdownUi();
+                }
+            }, 1000);
+        }
+
+        // 2. YOUTUBE FACADE (Muat iframe YouTube hanya saat tombol Play diklik)
+        document.querySelectorAll('.yt-facade').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const ytId = btn.getAttribute('data-yt-id');
+                if (!ytId) return;
+                const title = btn.getAttribute('data-yt-title') || 'YouTube Video';
+                const iframe = document.createElement('iframe');
+                iframe.src = 'https://www.youtube.com/embed/' + encodeURIComponent(ytId) + '?autoplay=1&rel=0';
+                iframe.title = title;
+                iframe.className = btn.className.indexOf('h-44') !== -1 ? 'w-full h-44 border-0' : 'w-full h-full min-h-[240px] border-0';
+                iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+                iframe.allowFullscreen = true;
+                btn.replaceWith(iframe);
+            }, { once: true });
+        });
+
+        // 3. PWA INSTALL HANDLER
         let deferredPrompt = null;
         const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
