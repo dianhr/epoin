@@ -488,39 +488,62 @@ body { background: #f6f8fb; font-family: 'Segoe UI', system-ui, -apple-system, s
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 18px;
+    padding: 12px;
 }
 .km-success-modal {
     width: 100%;
-    max-width: 420px;
+    max-width: 350px;
+    max-height: 86vh;
+    max-height: 86dvh;
     background: #fff;
-    border-radius: 20px;
-    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+    border-radius: 18px;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35);
     overflow: hidden;
-    animation: kmModalPop 0.22s ease-out;
+    display: flex;
+    flex-direction: column;
+    animation: kmModalPop 0.2s ease-out;
+}
+.km-modal-head {
+    background: linear-gradient(135deg, #16a34a, #059669);
+    color: #fff;
+    padding: 14px 16px 12px;
+    text-align: center;
+    flex-shrink: 0;
+}
+.km-modal-body {
+    padding: 14px 16px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    flex: 1 1 auto;
+}
+.km-modal-footer {
+    padding: 10px 16px 14px;
+    border-top: 1px solid #f1f5f9;
+    background: #fff;
+    flex-shrink: 0;
 }
 @keyframes kmModalPop {
-    from { opacity: 0; transform: scale(0.92) translateY(10px); }
+    from { opacity: 0; transform: scale(0.94) translateY(8px); }
     to { opacity: 1; transform: scale(1) translateY(0); }
 }
 .km-stat-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
+    gap: 6px;
 }
 .km-stat-box {
-    border-radius: 12px;
-    padding: 10px 6px;
+    border-radius: 10px;
+    padding: 7px 4px;
     text-align: center;
     border: 1px solid transparent;
 }
 .km-stat-val {
-    font-size: 1.35rem;
+    font-size: 1.1rem;
     font-weight: 800;
     line-height: 1.1;
 }
 .km-stat-lbl {
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     font-weight: 700;
     margin-top: 2px;
 }
@@ -572,21 +595,21 @@ body { background: #f6f8fb; font-family: 'Segoe UI', system-ui, -apple-system, s
     ?>
     <div id="modalSuksesAbsen" class="km-success-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalSuksesTitle">
         <div class="km-success-modal">
-            <div style="background: linear-gradient(135deg, #16a34a, #059669); color: #fff; padding: 22px 20px 18px; text-align: center;">
-                <div style="width: 58px; height: 58px; border-radius: 50%; background: rgba(255,255,255,0.2); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 10px;">
-                    <i class="fas fa-check" style="font-size: 1.75rem;"></i>
+            <div class="km-modal-head">
+                <div style="width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.22); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 6px;">
+                    <i class="fas fa-check" style="font-size: 1.2rem;"></i>
                 </div>
-                <h5 id="modalSuksesTitle" class="mb-1 fw-bold">Absensi Berhasil Disimpan!</h5>
-                <div class="small" style="opacity: 0.92;">
+                <h6 id="modalSuksesTitle" class="mb-0 fw-bold" style="font-size: 1rem;">Absensi Berhasil Disimpan!</h6>
+                <div style="font-size: 0.74rem; opacity: 0.92; margin-top: 2px;">
                     <?= htmlspecialchars($successSummary['kelas'] ?? '') ?> &bull; <?= htmlspecialchars($successSummary['waktu'] ?? '') ?>
                 </div>
             </div>
-            <div class="p-4">
+            <div class="km-modal-body">
                 <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="fw-bold text-dark small text-uppercase" style="letter-spacing: 0.03em;">Resume Kehadiran</span>
-                    <span class="badge bg-dark rounded-pill">Total <?= $nTotal ?> Siswa</span>
+                    <span class="fw-bold text-dark text-uppercase" style="font-size: 0.72rem; letter-spacing: 0.03em;">Resume Kehadiran</span>
+                    <span class="badge bg-dark rounded-pill" style="font-size: 0.7rem;">Total <?= $nTotal ?> Siswa</span>
                 </div>
-                <div class="km-stat-grid mb-3">
+                <div class="km-stat-grid mb-2">
                     <div class="km-stat-box" style="background:#f0fdf4; border-color:#bbf7d0; color:#15803d;">
                         <div class="km-stat-val"><?= $nHadir ?></div>
                         <div class="km-stat-lbl">Hadir</div>
@@ -614,8 +637,8 @@ body { background: #f6f8fb; font-family: 'Segoe UI', system-ui, -apple-system, s
                 </div>
 
                 <?php if (!empty($successSummary['guru']) || !empty($successSummary['mapel'])): ?>
-                <div class="rounded-3 p-2.5 mb-3 small" style="background:#f8fafc; border:1px solid #e2e8f0; padding: 10px 12px;">
-                    <div class="fw-bold text-secondary mb-1" style="font-size:0.75rem;">INFO PEMBELAJARAN / TUGAS</div>
+                <div class="rounded-3 mb-2" style="background:#f8fafc; border:1px solid #e2e8f0; padding: 8px 10px; font-size: 0.78rem; line-height: 1.4;">
+                    <div class="fw-bold text-secondary mb-1" style="font-size:0.68rem;">INFO PEMBELAJARAN / TUGAS</div>
                     <?php if (!empty($successSummary['guru'])): ?>
                         <div><strong>Guru:</strong> <?= htmlspecialchars($successSummary['guru']) ?></div>
                     <?php endif; ?>
@@ -634,29 +657,30 @@ body { background: #f6f8fb; font-family: 'Segoe UI', system-ui, -apple-system, s
                 $pantunTerpilih = (string)($pantunObj['isi_pantun'] ?? '');
                 $pantunTema = trim((string)($pantunObj['tema'] ?? 'Semangat SMK'));
                 ?>
-                <div class="rounded-3 mb-3 small d-flex align-items-center gap-3" style="background: #fffbeb; border: 1px dashed #f59e0b; padding: 10px 12px; color: #78350f;">
+                <div class="rounded-3 d-flex align-items-center gap-2" style="background: #fffbeb; border: 1px dashed #f59e0b; padding: 8px 10px; color: #78350f; font-size: 0.78rem;">
                     <img src="../api/media_thumb.php?f=assets/lucu.png&w=128"
                          alt="Ikon Pantun Lucu"
-                         width="60"
-                         height="60"
+                         width="46"
+                         height="46"
                          loading="lazy"
                          decoding="async"
-                         style="width: 60px; height: 60px; object-fit: contain; flex-shrink: 0; border-radius: 10px;"
+                         style="width: 46px; height: 46px; object-fit: contain; flex-shrink: 0; border-radius: 8px;"
                          onerror="this.onerror=null;this.src='../assets/lucu.png';">
-                    <div class="flex-grow-1">
-                        <div class="fw-bold mb-1 d-flex align-items-center justify-content-between gap-1 flex-wrap" style="font-size: 0.72rem; color: #b45309; letter-spacing: 0.02em;">
-                            <span>PANTUN PENYEMANGAT ANAK SMK</span>
-                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill" style="font-size:0.66rem;"><?= htmlspecialchars($pantunTema) ?></span>
+                    <div class="flex-grow-1 min-w-0">
+                        <div class="fw-bold mb-1 d-flex align-items-center justify-content-between gap-1 flex-wrap" style="font-size: 0.68rem; color: #b45309; letter-spacing: 0.02em;">
+                            <span>PANTUN ANAK SMK</span>
+                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle rounded-pill" style="font-size:0.62rem;"><?= htmlspecialchars($pantunTema) ?></span>
                         </div>
-                        <div style="white-space: pre-line; line-height: 1.45; font-style: italic;"><?= htmlspecialchars($pantunTerpilih) ?></div>
+                        <div style="white-space: pre-line; line-height: 1.38; font-style: italic;"><?= htmlspecialchars($pantunTerpilih) ?></div>
                     </div>
                 </div>
-
+            </div>
+            <div class="km-modal-footer">
                 <div class="d-grid gap-2" style="grid-template-columns: 1fr 1fr;">
-                    <button type="button" class="btn btn-outline-primary fw-bold rounded-3" style="font-size: 0.95rem; padding: 12px;" onclick="window.masukModeEditKehadiran()">
+                    <button type="button" class="btn btn-outline-primary fw-bold rounded-3" style="font-size: 0.9rem; padding: 9px;" onclick="window.masukModeEditKehadiran()">
                         <i class="fas fa-pen me-1"></i>Edit
                     </button>
-                    <button type="button" class="btn btn-success fw-bold rounded-3" style="font-size: 0.95rem; padding: 12px;" onclick="document.getElementById('modalSuksesAbsen').remove();">
+                    <button type="button" class="btn btn-success fw-bold rounded-3" style="font-size: 0.9rem; padding: 9px;" onclick="document.getElementById('modalSuksesAbsen').remove();">
                         OK
                     </button>
                 </div>
